@@ -65,6 +65,8 @@ Migration'lar:
 - Şema değişiklikleri **yalnızca Flyway migration** dosyalarıyla yapılır (`ddl-auto=validate`). Uygulanmış bir migration dosyası düzenlenmez; değişiklik için yeni bir sürüm dosyası eklenir. psql yalnızca okuma ve test için kullanılır.
 - Bir migration, onu kullanan entity, repository ve servis değişikliğiyle **aynı adımda** yapılır. Her adımın sonunda uygulama `ddl-auto=validate` ile açılabilmelidir.
 - Örnek veri yalnızca `db/seed/R__ornek_veri.sql` dosyasında tutulur ve sadece `dev` profilinde yüklenir. Dosya tekrar çalıştırılabilir olmalıdır: önce `TRUNCATE … RESTART IDENTITY CASCADE`, ardından ID'leri sabit `INSERT`'ler; mükerrer kayıt oluşturmaz. ID'ler elle verildiği için sequence'ler kendiliğinden ilerlemez. Bu yüzden dosyanın sonunda her tablo için `SELECT setval(pg_get_serial_sequence('<tablo>', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM <tablo>;` çalıştırılır. Seed'den sonra uygulamadan yeni kayıt eklendiğinde duplicate key hatası alınmamalıdır; bu durum test edilir. Örnek veri Java koduyla eklenmez.
+  - **Uyarı:** Seed bir Flyway repeatable migration'ıdır. Dosya her değiştiğinde (checksum) dev profiliyle ilk açılışta yeniden çalışır ve dev veritabanını sıfırlar; arayüzden girilen veriler gider. `users` tablosuna dokunulmaz.
+  - Profilsiz açılışta seed dosyası görünmez; bu yüzden `application.properties` içinde `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` vardır.
 - İstatistik ve lig tablosu sorguları **native SQL** ile yazılır ve JOIN ile GROUP BY içerir. Aggregate işlemleri Java tarafında yapılmaz.
 - "Aynı turnuvada aynı gün iki maç yok" kısıtı bir **PostgreSQL trigger** ile uygulanır ve serviste de kontrol edilir.
   - Trigger hem INSERT'te hem UPDATE'te çalışır: tarih, takımlar, turnuva veya durum değiştiğinde. UPDATE'te maçın kendisi kontrol dışında tutulur.
@@ -81,7 +83,7 @@ Migration'lar:
 Komutlar PowerShell'de, proje kökünden çalıştırılır:
 ```powershell
 .\mvnw.cmd spring-boot:run                                    # http://localhost:8081
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"   # örnek veriyle (seed eklendikten sonra)
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"   # örnek veriyle (seed değiştiyse DB'yi sıfırlar)
 .\mvnw.cmd test
 ```
 `DB_PASSWORD` ortam değişkeni tanımlı olmalıdır. `setx` ile tanımlandıysa terminal ve VS Code yeniden açılmalıdır.
@@ -107,10 +109,14 @@ Adımlar:
 - [x] 1. DB şifresini `${DB_PASSWORD}` ortam değişkenine taşıma (değişken tanımlı değilse uygulama "password authentication failed for user postgres" hatasıyla kapanır)
 - [x] 2. Temiz V1 ile Flyway kurulumu: eski şema `C:\Users\LENOVO\Downloads\yedek\spor_ligi_db_2026-12-07.dump` dosyasına yedeklendi ve silindi; `V1__init.sql` eklendi, `ddl-auto=validate` yapıldı, `DataInitializer` silindi
 - [x] 3. Şema tamamlama: `V2__schema_completion.sql` + `V3__same_day_trigger.sql`, ilgili entity'ler ve enum'lar. 40/40 kısıt/trigger testi geçti; advisory lock beklemesi iki oturumla gösterildi
-- [ ] 4. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`.
-  - Takım adları eski veriden alınır: Anadolu FK, Boğaziçi Spor, Ege Kaplanları, Toros Gençlik, Hukuk Kartalları.
-  - Seed trigger'lardan ve kısıtlardan geçmelidir: maçlar için `round_no` ve Türkçe durumlar, istatistikler için kadro tarihleri.
-  - Dosyanın sonunda `setval` çağrıları olur. Testte seed'den sonra `/takim-ekle` ile duplicate key hatası alınmadan kayıt eklenebildiği doğrulanır.
+- [x] 4. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`. Tüm veri trigger'lardan geçerek yüklendi; `/takim-ekle` sonrası yeni id 9 oldu, duplicate key hatası alınmadı.
+  - 8 takım: eski verideki 5 takım (Anadolu FK, Boğaziçi Spor, Ege Kaplanları, Toros Gençlik, Hukuk Kartalları) ile 3 fakülte takımı (Mühendislik Yıldızları, Tıp Aslanları, İİBF Şimşekleri). 3 saha var.
+  - 96 oyuncu (takım başına 12). 3 transfer var: oyuncu 72, 2026-11-10'da; 36, 2026-11-20'de; 96, 2026-11-25'te.
+  - Turnuva 1, Güz Futbol Ligi: 8 takım. 1–5. turlar OYNANDI, 6. tur PLANLANDI (5–8 maçı IPTAL), 7. tur TASLAK.
+  - Turnuva 2, Basketbol: 4 takım ONAYLANDI, 1 takım BEKLEMEDE; 2 tur OYNANDI. Turnuva 3, Voleybol: yalnızca başvurular (BEKLEMEDE/REDDEDILDI).
+  - `player_match_stats` 408 satır. Her maçta oyuncu gol/sayı toplamı takım skoruna eşittir. Form trendi olan oyuncular: 33 ve 68 yükselen, 58 düşen.
+  - Puan tablosu: Anadolu FK 13 puanla lider. 6 beraberlik var. Boğaziçi Spor ve Mühendislik Yıldızları 7'şer puanda, averajla ayrışıyor.
+  - Mevcut `contextLoads` testi hâlâ `spor_ligi_db`'ye bağlanıyor; `spor_ligi_test` ayarı 5. adımda yapılacak.
 - [ ] 5. `MatchService`:
   - Aynı gün kontrolü: `existsByTeamAndMatchDate` sorgusuna turnuva filtresi eklenir; SL001/SL002/SL003 hataları Türkçe mesaja çevrilir.
   - Serviste kontrol edilecek kurallar: takımın turnuvada ONAYLANDI olması ve maç tarihinin turnuva tarih aralığında olması.
