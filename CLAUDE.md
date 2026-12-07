@@ -1,3 +1,5 @@
+Resmi proje tanımı: docs/proje-tanimi.md — tüm kararlar buna göre verilir
+
 # Amatör Spor Ligi Yönetim Sistemi
 
 "Web Veritabanı Uygulamaları" dersi projesi. Üniversite içi futbol, basketbol ve voleybol turnuvalarının yönetildiği bir web uygulaması.
@@ -101,7 +103,9 @@ Güncel durum:
 - Şema V1–V3 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım ve saha adları tekildir.
-- Puan tablosu hâlâ `StandingService` içinde Java döngüsüyle hesaplanıyor (6. adımda native SQL'e taşınacak).
+- Puan tablosu hâlâ `StandingService` içinde Java döngüsüyle hesaplanıyor; 7. adımda native SQL'e taşınacak. Kodda henüz hiç native SQL veya `GROUP BY` yok.
+  - **Hata:** `StandingService` tüm `match_results` satırlarını turnuva ve spor ayırmadan topluyor. Seed ile ana sayfada futbol ve basketbol skorları tek tabloda toplanıyor.
+- Ekranlar: yalnızca `/` (puan tablosu) ve `/takim-ekle` var. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -117,8 +121,38 @@ Adımlar:
   - `player_match_stats` 408 satır. Her maçta oyuncu gol/sayı toplamı takım skoruna eşittir. Form trendi olan oyuncular: 33 ve 68 yükselen, 58 düşen.
   - Puan tablosu: Anadolu FK 13 puanla lider. 6 beraberlik var. Boğaziçi Spor ve Mühendislik Yıldızları 7'şer puanda, averajla ayrışıyor.
   - Mevcut `contextLoads` testi hâlâ `spor_ligi_db`'ye bağlanıyor; `spor_ligi_test` ayarı 5. adımda yapılacak.
-- [ ] 5. `MatchService`:
+- [x] 5. `MatchService`. 44/44 test `spor_ligi_test` üzerinde geçti. Testler, veritabanı adı `_test` ile bitmiyorsa başlamaz (`TestDatabaseGuard`).
   - Aynı gün kontrolü: `existsByTeamAndMatchDate` sorgusuna turnuva filtresi eklenir; SL001/SL002/SL003 hataları Türkçe mesaja çevrilir.
   - Serviste kontrol edilecek kurallar: takımın turnuvada ONAYLANDI olması ve maç tarihinin turnuva tarih aralığında olması.
+  - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
-- [ ] 6. Turnuva bazlı, native SQL ile hesaplanan puan tablosu (`/turnuva/{id}/puan-durumu`)
+
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır** (7. adım 6'dan önce yapılır).
+- [ ] 7. Puan tablosu native SQL'e taşınır: `/turnuva/{id}/puan-durumu`.
+  - Sorgu: `matches` JOIN `match_results` JOIN `tournament_teams`, GROUP BY takım. Sıralama: puan, averaj, atılan gol.
+  - `StandingService`'teki Java döngüsü silinir ve karışık turnuva hatası düzelir.
+  - Test: seed'deki futbol tablosu (Anadolu FK 13 puan) doğrulanır.
+- [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
+- [ ] 8. Ortak şablon düzeni: navbar/layout fragment'ı. `BusinessRuleException` mesajı ekranda uyarı olarak gösterilir (`@ControllerAdvice` + flash mesaj). Navbar'dan turnuvalara ve puan tablosuna ulaşılır.
+- [ ] 9. Turnuva oluşturma ve listeleme: `TournamentService`, form ve doğrulama (tarih aralığı, spor türü). Ekranlar: `/turnuvalar`, `/turnuva-ekle`.
+- [ ] 10. Turnuvaya başvuru ve kayıt: takım başvurusu ve onay/red (`RegistrationService`). Aynı takım ikinci kez başvuramaz (`uq_tournament_teams`). Turnuva detay ekranında başvuru listesi gösterilir.
+- [ ] 11. Fikstür ve planlama ekranı: "Fikstür oluştur" butonu (6. adım), maça saha, tarih ve saat atama formu, durum değiştirme. `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
+- [ ] 12. Maç sonucu girişi: `MatchResultService`.
+  - Sonuç yalnızca PLANLANDI maça girilir; girilince maç OYNANDI olur. OYNANDI maçta skor düzeltilebilir.
+  - Ekran ve test: sonuç girilince puan tablosu değişir.
+- [ ] 13. G/B/M istatistikleri (native SQL, JOIN ve aggregate): takım bazında ev ve deplasman ayrı G/B/M, gol ortalaması ve son 5 maç formu. Ekran: takım detay sayfası.
+- [ ] 14. Takım ve oyuncu yönetimi: takım listeleme/düzenleme, oyuncu ekleme, aktif kadro görüntüleme. `TeamPlayerRepository` eklenir.
+- [ ] 15. Transfer ve kadro güncelleme: `TransferService`.
+  - Eski kaydın `left_at` değeri D, yeni kaydın `joined_at` değeri D olur; ikisi tek transaction'da yapılır.
+  - Forma numarası çakışması kontrol edilir. Ekran ve testler; eşzamanlı iki transferde `ux_team_players_active_player` korunur.
+- [ ] 16. Oyuncu maç istatistiği girişi: gol/sayı, asist ve performans puanı (1–10).
+  - Serviste oyuncu gol toplamı takım skorunu aşamaz. SL002 ve SL003 Türkçe mesajla gösterilir. Ekran: maç detay sayfası.
+- [ ] 17. Bireysel sıralamalar (native SQL): turnuva bazında gol/sayı kralı, asist ve ortalama performans puanı (minimum maç şartıyla). Ekran: `/turnuva/{id}/krallik`.
+- [ ] 18. Saha yönetimi ve müsaitlik takvimi: saha CRUD. Takvim ekranı saha × gün × saat görünümünde, dolu ve boş slotları gösterir (native SQL, `generate_series`).
+- [ ] 19. Ekstra: oyuncu sayfasında performans puanı sparkline'ı (inline SVG). Veri maç tarihine göre sıralı, native SQL ile gelir.
+- [ ] 20. Giriş ve roller: Spring Security, `users` tablosu ve BCrypt.
+  - ADMIN tüm yönetimi yapar; REFEREE yalnızca sonuç ve istatistik girer; giriş yapmamış kullanıcı yalnızca okur.
+  - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
+- [ ] 21. README ve rapor.
+  - README: kurulum, `DB_PASSWORD`, profiller ve testler.
+  - Rapor: ER diyagramı, kısıt ve trigger açıklamaları, ek tabloların gerekçesi, JOIN/aggregate sorgu örnekleri ve ekran görüntüleri.
