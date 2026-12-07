@@ -30,17 +30,22 @@ public class Match {
     @JoinColumn(name = "away_team_id", nullable = false)
     private Team awayTeam;
 
+    @Column(name = "round_no", nullable = false)
+    private Integer roundNo;
+
+    // Saha, tarih ve saat TASLAK maçta boş olabilir; PLANLANDI/OYNANDI'da zorunlu (ck_matches_scheduling)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "venue_id", nullable = false)
+    @JoinColumn(name = "venue_id")
     private Venue venue;
 
-    @Column(name = "match_date", nullable = false)
+    @Column(name = "match_date")
     private LocalDate matchDate;
 
     @Column(name = "match_time")
     private LocalTime matchTime;
 
-    @Column(length = 20)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     @Builder.Default
-    private String status = "SCHEDULED"; // SCHEDULED, COMPLETED, CANCELLED
+    private MatchStatus status = MatchStatus.TASLAK;
 }

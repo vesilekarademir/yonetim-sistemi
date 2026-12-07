@@ -35,8 +35,25 @@ Kaynaklar:
 - `src/main/resources/templates/`: Thymeleaf şablonları
 
 ## Veritabanı
-Tablolar: `users`, `teams`, `players`, `team_players`, `tournaments`, `matches`, `match_results`, `venues`
-Planlanan tablolar: `tournament_teams` (turnuva kaydı), `player_match_stats` (bireysel istatistik ve performans puanı)
+Tablolar: `users`, `teams`, `players`, `team_players`, `tournaments`, `tournament_teams`, `matches`, `match_results`, `venues`, `player_match_stats`
+
+Migration'lar:
+- `V1__init.sql`: temel şema
+- `V2__schema_completion.sql`: transfer geçmişi, turnuva başvurusu, maç planlama, saha slotu, oyuncu istatistikleri
+- `V3__same_day_trigger.sql`: iş kuralı trigger'ları
+
+Önemli şema kuralları:
+- **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
+- **Saha müsaitliği:** Aynı saha, aynı tarih ve saatte iptal edilmemiş tek maç alabilir (`ux_matches_venue_slot`, tam slot eşitliği).
+- **Kadro:** Aktif kayıt `left_at IS NULL` olan kayıttır. Bir oyuncunun tek aktif kaydı olabilir. `left_at` ayrılış günüdür ve o gün oyuncu artık takımda sayılmaz. Transfer şöyle yapılır: eski kaydın `left_at` değeri D olur, yeni kaydın `joined_at` değeri D olur.
+- **Turnuva başvurusu** (`RegistrationStatus` enum'u): `BEKLEMEDE`, `ONAYLANDI`, `REDDEDILDI`. Bir takım bir turnuvaya bir kez başvurabilir.
+- `player_match_stats.goals` futbolda gol, basketbol ve voleybolda sayı anlamına gelir. `rating` 1–10 arasıdır (NUMERIC(3,1) → `BigDecimal`).
+- **Trigger hata kodları** (servis bu kodları yakalayıp Türkçe mesaja çevirir):
+  - `SL001`: Takım aynı turnuvada aynı gün ikinci maça çıkıyor. TASLAK maçlar tarih atandıkları anda kontrol edilir; tarihsiz ve IPTAL maçlar kontrol dışıdır.
+  - `SL002`: İstatistik satırındaki takım o maçta oynamıyor.
+  - `SL003`: Oyuncu maç tarihinde o takımın kadrosunda değil ya da maçın tarihi yok.
+- Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql`. Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -79,9 +96,9 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
 
 ## Mevcut durum ve yol haritası
 Güncel durum:
-- Şema `V1__init.sql` ile kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ck_`, `ix_`).
+- Şema V1–V3 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
-  - `matches.status` değerleri: `SCHEDULED`, `COMPLETED`, `CANCELLED`.
+  - Takım ve saha adları tekildir.
 - Puan tablosu hâlâ `StandingService` içinde Java döngüsüyle hesaplanıyor (6. adımda native SQL'e taşınacak).
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
@@ -89,7 +106,13 @@ Adımlar:
 - [x] 0. CLAUDE.md
 - [x] 1. DB şifresini `${DB_PASSWORD}` ortam değişkenine taşıma (değişken tanımlı değilse uygulama "password authentication failed for user postgres" hatasıyla kapanır)
 - [x] 2. Temiz V1 ile Flyway kurulumu: eski şema `C:\Users\LENOVO\Downloads\yedek\spor_ligi_db_2026-12-07.dump` dosyasına yedeklendi ve silindi; `V1__init.sql` eklendi, `ddl-auto=validate` yapıldı, `DataInitializer` silindi
-- [ ] 3. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`. Takım adları eski veriden alınır: Anadolu FK, Boğaziçi Spor, Ege Kaplanları, Toros Gençlik, Hukuk Kartalları. Dosyanın sonunda `setval` çağrıları olur. Testte seed'den sonra `/takim-ekle` ile duplicate key hatası alınmadan kayıt eklenebildiği doğrulanır.
-- [ ] 4. `V2`: `tournament_teams` tablosu + `team_players.joined_at/left_at` + tek aktif takım için partial unique index
-- [ ] 5. `V3`: aynı gün trigger'ı (advisory lock) + `MatchService` + INSERT/UPDATE/eşzamanlılık testleri (`spor_ligi_test`)
+- [x] 3. Şema tamamlama: `V2__schema_completion.sql` + `V3__same_day_trigger.sql`, ilgili entity'ler ve enum'lar. 40/40 kısıt/trigger testi geçti; advisory lock beklemesi iki oturumla gösterildi
+- [ ] 4. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`.
+  - Takım adları eski veriden alınır: Anadolu FK, Boğaziçi Spor, Ege Kaplanları, Toros Gençlik, Hukuk Kartalları.
+  - Seed trigger'lardan ve kısıtlardan geçmelidir: maçlar için `round_no` ve Türkçe durumlar, istatistikler için kadro tarihleri.
+  - Dosyanın sonunda `setval` çağrıları olur. Testte seed'den sonra `/takim-ekle` ile duplicate key hatası alınmadan kayıt eklenebildiği doğrulanır.
+- [ ] 5. `MatchService`:
+  - Aynı gün kontrolü: `existsByTeamAndMatchDate` sorgusuna turnuva filtresi eklenir; SL001/SL002/SL003 hataları Türkçe mesaja çevrilir.
+  - Serviste kontrol edilecek kurallar: takımın turnuvada ONAYLANDI olması ve maç tarihinin turnuva tarih aralığında olması.
+  - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 - [ ] 6. Turnuva bazlı, native SQL ile hesaplanan puan tablosu (`/turnuva/{id}/puan-durumu`)

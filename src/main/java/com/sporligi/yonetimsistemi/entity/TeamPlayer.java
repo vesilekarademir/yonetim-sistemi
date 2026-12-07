@@ -2,7 +2,13 @@ package com.sporligi.yonetimsistemi.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import java.time.LocalDate;
 
+/**
+ * Kadro kaydı ve transfer geçmişi.
+ * Aktif kayıt: leftAt == null. Bir oyuncunun tek aktif kaydı olabilir (ux_team_players_active_player).
+ * leftAt: ayrılış günü; oyuncu o gün artık bu takımda sayılmaz.
+ */
 @Entity
 @Table(name = "team_players")
 @Getter
@@ -27,7 +33,10 @@ public class TeamPlayer {
     @Column(name = "jersey_number")
     private Integer jerseyNumber;
 
-    @Column(name = "is_active")
+    @Column(name = "joined_at", nullable = false)
     @Builder.Default
-    private Boolean isActive = true;
+    private LocalDate joinedAt = LocalDate.now();
+
+    @Column(name = "left_at")
+    private LocalDate leftAt;
 }

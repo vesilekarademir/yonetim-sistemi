@@ -10,6 +10,6 @@ import java.util.List;
 public interface PlayerRepository extends JpaRepository<Player, Long> {
 
     // Bir takıma ait aktif oyuncuları N:N TeamPlayer ara tablosu üzerinden çeker
-    @Query("SELECT tp.player FROM TeamPlayer tp WHERE tp.team.id = :teamId AND tp.isActive = true")
+    @Query("SELECT tp.player FROM TeamPlayer tp WHERE tp.team.id = :teamId AND tp.leftAt IS NULL")
     List<Player> findActivePlayersByTeamId(@Param("teamId") Long teamId);
 }
