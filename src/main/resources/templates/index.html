@@ -13,9 +13,34 @@
         <p class="text-muted">Turnuva Fikstür ve Otomatik Puan Tablosu</p>
     </div>
 
-    <div class="card shadow-sm border-0">
+    <!-- Turnuva seçimi: seçim değişince ilgili turnuvanın puan tablosu açılır -->
+    <div class="row justify-content-center mb-4" th:if="${!#lists.isEmpty(turnuvalar)}">
+        <div class="col-md-6">
+            <label for="turnuvaSecimi" class="form-label fw-semibold">Turnuva</label>
+            <select id="turnuvaSecimi" class="form-select" onchange="window.location.href = this.value">
+                <option th:each="t : ${turnuvalar}"
+                        th:value="@{/turnuva/{id}/puan-durumu(id=${t.id})}"
+                        th:selected="${seciliTurnuva != null and t.id == seciliTurnuva.id}"
+                        th:text="${t.name + ' (' + t.sportType + ')'}">Turnuva</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="alert alert-info text-center" th:if="${seciliTurnuva == null}">
+        Gösterilecek turnuva yok.
+    </div>
+
+    <div class="card shadow-sm border-0" th:if="${seciliTurnuva != null}">
         <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0 fw-semibold">🏆 Lig Sıralaması</h5>
+            <div>
+                <h5 class="card-title mb-0 fw-semibold" th:text="'🏆 ' + ${seciliTurnuva.name}">🏆 Turnuva</h5>
+                <!-- Yalnızca açıklama; puanın kendisi SQL'de hesaplanır (StandingRepository) -->
+                <small class="text-muted" th:switch="${seciliTurnuva.sportType}">
+                    <span th:case="'FUTBOL'">Futbol · Galibiyet 3, beraberlik 1, mağlubiyet 0 puan</span>
+                    <span th:case="'BASKETBOL'">Basketbol · Galibiyet 2, mağlubiyet 1 puan</span>
+                    <span th:case="'VOLEYBOL'">Voleybol · Galibiyet 3, mağlubiyet 0 puan</span>
+                </small>
+            </div>
             <a th:href="@{/takim-ekle}" class="btn btn-sm btn-success">+ Yeni Takım Ekle</a>
         </div>
         <div class="card-body p-0">
@@ -26,17 +51,20 @@
                             <th scope="col" style="width: 60px;">Sıra</th>
                             <th scope="col" class="text-start">Takım</th>
                             <th scope="col">Fakülte / Bölüm</th>
-                            <th scope="col">O</th>
-                            <th scope="col">G</th>
-                            <th scope="col">B</th>
-                            <th scope="col">M</th>
-                            <th scope="col">AG</th>
-                            <th scope="col">YG</th>
-                            <th scope="col">AV</th>
-                            <th scope="col" class="fw-bold text-warning">Puan</th>
+                            <th scope="col" title="Oynanan">O</th>
+                            <th scope="col" title="Galibiyet">G</th>
+                            <th scope="col" title="Beraberlik">B</th>
+                            <th scope="col" title="Mağlubiyet">M</th>
+                            <th scope="col" title="Atılan">AG</th>
+                            <th scope="col" title="Yenilen">YG</th>
+                            <th scope="col" title="Averaj">Av</th>
+                            <th scope="col" class="fw-bold text-warning" title="Puan">P</th>
                         </tr>
                     </thead>
                     <tbody>
+                        <tr th:if="${#lists.isEmpty(standings)}">
+                            <td colspan="11" class="text-muted py-4">Bu turnuvada onaylanmış takım yok.</td>
+                        </tr>
                         <tr th:each="s, iter : ${standings}">
                             <td class="fw-bold" th:text="${iter.count}">1</td>
                             <td class="text-start fw-semibold" th:text="${s.teamName}">Takım</td>

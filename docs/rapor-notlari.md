@@ -1,0 +1,133 @@
+# Rapor Notları
+
+Bu dosya, her adımın tasarım kararlarını gerekçeleriyle ve test sonuçlarını içerir; proje raporunun ham maddesidir.
+Her adımın sonunda yeni bir bölüm eklenir (CLAUDE.md kuralı).
+
+---
+
+## Adım 2: Flyway'e geçiş
+- **Karar:** Şema artık Hibernate'in `ddl-auto=update` ayarıyla değil, Flyway'in sürümlü SQL migration'larıyla (`V<n>__aciklama.sql`) kuruluyor. Hibernate yalnızca doğrulama yapıyor (`ddl-auto=validate`).
+  - **Gerekçe:** Şema tekrar üretilebilir ve geçmişi izlenebilir oldu. Trigger, kısmi indeks ve CHECK gibi Hibernate'in üretemediği nesneler de SQL ile yazılabiliyor.
+- Eski şema silinmeden önce `pg_dump` ile proje klasörü dışına yedeklendi. Ardından temiz bir `V1__init.sql` yazıldı. Örnek veri ekleyen `DataInitializer` sınıfı kaldırıldı.
+- Kısıtlara anlamlı adlar verildi (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`). Böylece hata mesajlarında hangi kuralın ihlal edildiği okunabiliyor ve servis bu adları yakalayabiliyor.
+- **Kural:** Uygulanmış bir migration dosyası düzenlenmez; her değişiklik yeni bir sürüm dosyasıyla yapılır.
+
+## Adım 3a: V2, şemanın tamamlanması ve ek tabloların gerekçesi
+- **Transfer geçmişi:** `team_players` tablosuna `joined_at` ve `left_at` kolonları eklendi; aktif kayıt `left_at IS NULL` olan kayıttır.
+  - Kısmi tekil indeksler iki kuralı DB seviyesinde garanti ediyor: bir oyuncunun tek aktif takımı olabilir ve aktif kadroda forma numarası takım içinde tekildir.
+- **Maç planlama:** Fikstür önce TASLAK olarak oluşturuluyor; saha, tarih ve saat sonradan atanıyor.
+  - `ck_matches_scheduling` kısıtı, TASLAK veya IPTAL olmayan bir maçta bu üç alanı zorunlu tutuyor.
+  - `ux_matches_venue_slot` kısıtı, aynı saha, tarih ve saate iptal edilmemiş ikinci bir maç yazılmasını engelliyor.
+- **Ek tablo `tournament_teams`:** Tanımdaki "turnuvaya başvuru/kayıt" işlemi, bir takımın birden fazla turnuvaya katılabildiği N:N bir ilişkidir.
+  - Başvurunun durumu (BEKLEMEDE/ONAYLANDI/REDDEDILDI) ve tarihi bu ilişkiye ait özelliklerdir; `teams` ya da `tournaments` tablosunda tutulamaz.
+  - `UNIQUE(tournament_id, team_id)` kısıtı, aynı takımın bir turnuvaya iki kez başvurmasını engeller.
+- **Ek tablo `player_match_stats`:** Gol/sayı kralı sıralaması ve performans grafiği (sparkline), maç başına oyuncu düzeyinde veri gerektirir; `match_results` ise yalnızca takım skorunu tutar.
+  - Bu tablo maç ile oyuncu arasındaki N:N ilişkiyi gol, asist ve performans puanıyla (1–10) birlikte saklar.
+- **Test:** `sema_kisit_testleri.sql` içindeki kısıt ve trigger testlerinin 40'ı da geçti. Test dosyası tek bir transaction'da çalışır ve `ROLLBACK` ile biter.
+
+## Adım 3b: Aynı gün trigger'ı ve advisory lock (V3)
+- **Kural:** Bir takım aynı turnuvada aynı gün ikinci bir maça çıkamaz; ev sahibi ya da deplasman olması fark etmez. Kural bir `BEFORE INSERT OR UPDATE` trigger'ıyla uygulanıyor ve ihlalde `SL001` hata kodunu veriyor.
+  - Tarihsiz (TASLAK) ve IPTAL maçlar kontrol dışında. UPDATE sırasında maçın kendisi hariç tutuluyor.
+- **Neden kısıt değil de trigger:** Bir maç satırında iki takım kolonu (`home_team_id`, `away_team_id`) var.
+  - UNIQUE veya EXCLUDE kısıtları yalnızca aynı kolonu satırlar arasında karşılaştırabilir.
+  - Bir satırın ev sahibi takımını başka bir satırın deplasman takımıyla karşılaştıramaz.
+- **Eşzamanlılık:** İki işlem aynı anda kontrol yaparsa ikisi de birbirinin commit edilmemiş satırını göremez ve ikisi de geçebilir. Bunu önlemek için trigger önce iki takım için `pg_advisory_xact_lock` alıyor.
+  - Kilitler deadlock oluşmasın diye her zaman küçük id'den başlayarak alınıyor.
+  - READ COMMITTED seviyesinde, kilit alındıktan sonra çalışan kontrol sorgusu yeni bir snapshot ile önceki işlemin commit ettiği satırı görüyor.
+- Aynı trigger dosyasındaki ikinci trigger istatistik satırlarını denetliyor:
+  - Takım o maçta oynamıyorsa `SL002`.
+  - Oyuncu maç tarihinde o takımın kadrosunda değilse ya da maçın tarihi yoksa `SL003`.
+- **Test:** Kilit beklemesi iki ayrı psql oturumuyla gösterildi; ikinci oturum birincinin commit'ini bekledi ve ardından `SL001` aldı.
+
+## Adım 4: Dev seed yaklaşımı
+- **Karar:** Örnek veri bir Flyway repeatable migration'ı (`db/seed/R__ornek_veri.sql`) olarak tutuluyor ve yalnızca `dev` profilinde yükleniyor; Java kodu veri eklemiyor.
+  - Dosya önce `TRUNCATE … RESTART IDENTITY CASCADE` çalıştırıyor, ardından ID'leri sabit `INSERT`'ler geliyor. Bu yüzden tekrar çalıştırılabilir ve mükerrer kayıt oluşturmaz.
+  - **Not:** Dosya her değiştiğinde dev veritabanı sıfırlanır.
+- ID'ler elle verildiği için dosyanın sonunda her tablo için `setval` çağrılıyor. Seed'den sonra arayüzden eklenen takım id 9'u aldı ve duplicate key hatası oluşmadı.
+- **Veri:** 8 takım, 96 oyuncu, 3 transfer, 3 turnuva, 32 maç ve 408 oyuncu istatistiği.
+  - Veri trigger'lar kapatılmadan yüklendi; yani tüm kuralları geçiyor.
+  - Her maçta oyuncuların gol toplamı takım skoruna eşit.
+  - Puan tablosu bilerek ilginç kuruldu: net bir lider, 6 beraberlik ve puanı eşit olup averajla ayrışan iki takım var.
+- Seed uygulandıktan sonra uygulama profilsiz açıldığında Flyway, seed dosyasını göremediği için doğrulamada hata verir. Bu yüzden `ignore-migration-patterns=*:future,repeatable:missing` ayarı eklendi; bu ayar yalnızca eksik repeatable migration'ı yok sayıyor.
+- **Doğrulama sorguları** (tablo başına satır sayısı, puan tablosu, gol kralı, form değişimi, skor ile gol toplamı tutarlılığı, transfer edilen oyuncuların istatistik takımları) beklenen sonuçları verdi. Skor ile gol toplamı tutarsız maç sayısı 0.
+
+## Adım 5: MatchService ve durum geçişleri
+- **Karar:** Aynı gün ve saha slotu kuralları hem serviste hem DB'de kontrol ediliyor.
+  - **Gerekçe:** Servis kontrolü kullanıcıya erken ve anlaşılır bir mesaj veriyor. DB kontrolü, eşzamanlı işlemlerde bile kuralın bozulmamasını garanti ediyor.
+  - DB'den gelen `SL001`/`SL002`/`SL003` ve `ux_matches_venue_slot` hataları `DbErrorTranslator` ile Türkçe mesaja çevriliyor.
+- **Yalnızca serviste olan kurallar:**
+  - Takımın turnuvada ONAYLANDI olması ve maç tarihinin turnuva tarih aralığında olması.
+  - Bu kurallar birden fazla tabloya bakmayı gerektiriyor ve iş akışına bağlı (ör. başvurusu sonradan reddedilen takım). Bu yüzden DB yerine serviste tutuldu.
+- **Durum geçişleri** tek bir tabloda tanımlı: TASLAK→PLANLANDI/IPTAL, PLANLANDI→OYNANDI/IPTAL, IPTAL→PLANLANDI.
+  - IPTAL→PLANLANDI geçişinde maç tüm kontrollerden yeniden geçiyor.
+  - OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemiyor. Bunun dışındaki her geçiş Türkçe bir hata veriyor.
+- **Uygulama ayrıntısı:** Kontroller entity değiştirilmeden önce, yeni değerler üzerinden yapılıyor.
+  - Aksi halde Hibernate, kontrol sorgusundan önce değişikliği otomatik olarak veritabanına yazar.
+  - Bu durumda trigger hatası, servisin hata yakalayan bölümünün dışında ve Türkçeye çevrilmeden fırlar.
+- **Test ortamı:** Testler gerçek PostgreSQL'de, `spor_ligi_test` veritabanında çalışıyor.
+  - İki katmanlı bir güvence var: veritabanı adı `_test` ile bitmiyorsa test context'i açılmıyor, ve `TRUNCATE`'ten önce `current_database()` ayrıca kontrol ediliyor.
+- **Test:** 44 testin 44'ü geçti.
+  - Kapsam: kurallar, 5 izinli ve 11 yasak geçişin her biri, trigger hatalarının çevirisi ve commit edilen eşzamanlı INSERT/UPDATE.
+  - Eşzamanlı testte ikinci işlemin advisory lock'ta en az 1,2 saniye beklediği ölçüldü.
+
+## Adım 7: Native SQL puan tablosu
+- **Karar: VIEW değil, repository'de native query.**
+  - Proje kuralı, lig tablosu sorgusunun native SQL ile, JOIN ve GROUP BY içerecek şekilde yazılmasını istiyor. Sorgu kodda görünür ve turnuva filtresi parametre olarak toplamadan önce uygulanıyor.
+  - VIEW'da her sorgu değişikliği yeni bir migration gerektirirdi. Puan hesabını başka sorgular da (13. adım) kullanmaya başlarsa sorgu bir VIEW'a taşınabilir.
+- **Karar: Puan kuralı sorgunun içinde, `tournaments.sport_type` üzerinden SQL `CASE` ile.** Kurallar: FUTBOL 3/1/0, BASKETBOL 2/1 (beraberlik yok), VOLEYBOL 3/0.
+  - Spor türü zaten `ck_tournaments_sport_type` kısıtıyla üç sabit değere bağlı.
+  - Ayrı bir tablo, fayda sağlamadan bir migration ve bir tablo daha eklerdi.
+  - Java enum'una koymak puan hesabını Java ile SQL arasında bölerdi.
+  - Basketbol ve voleybolda beraberlik olursa 0 puan veriliyor; beraber sonucun hiç girilmemesi 12. adımda serviste engellenecek.
+- **Kapsam:**
+  - Yalnızca OYNANDI ve sonucu girilmiş maçlar sayılıyor.
+  - ONAYLANDI olup henüz maç oynamamış takımlar 0 değerleriyle listede görünüyor.
+  - BEKLEMEDE ve REDDEDILDI takımlar listede yer almıyor.
+  - Önceki Java döngüsü tüm turnuvaları ve sporları tek tabloda topluyordu; bu hata giderildi.
+- **Sıralama:** puan, averaj, atılan gol, takım adı. Takım adı Türkçe alfabeye göre sıralanıyor (`COLLATE "tr-TR-x-icu"`).
+  - Veritabanının varsayılan `C` collation'ı "İİBF"yi en sona, "Toros"u "Tıp"ın önüne koyuyordu.
+  - Bu nedenle PostgreSQL'in ICU desteğiyle kurulmuş olması gerekiyor (README). Bu koşul `VeritabaniOrtamiTest` ile denetleniyor; collation yoksa test anlaşılır bir mesajla başarısız oluyor.
+- **Test:** 58 testin 58'i geçti; bunların 14'ü yeni.
+  - Puan tablosu: futbol (beraberlik dahil), basketbol, voleybol, sıralamanın dört kuralı, maçı olmayan takım, BEKLEMEDE takım, IPTAL/PLANLANDI/sonucu girilmemiş maçlar, iki turnuvanın karışmaması ve varsayılan turnuva seçimi.
+  - MockMvc ile ekran testleri: 200 ve 404 yanıtları, hiç turnuva olmaması durumu.
+- **Seed ile doğrulama:** Futbol tablosu, 4. adımdaki psql doğrulama sorgusunun sonucuyla 8 satırda da aynı çıktı (Anadolu FK 13 puan; Boğaziçi Spor ve Mühendislik Yıldızları 7 puanda, averajla ayrılıyor).
+  - Basketbol tablosu elle hesaplanan sonuçla aynı: Anadolu FK 4, Boğaziçi Spor 3 (+1), Tıp Aslanları 3 (−4), Toros Gençlik 2.
+
+### Puan tablosu sorgusu satır satır
+Sorgu `StandingRepository.puanDurumu` içindedir. Amaç, bir turnuva için her takımın tek satırlık özetini (O, G, B, M, AG, YG, Av, P) tek bir SQL ifadesiyle çıkarmaktır.
+
+**1. `WITH sonuc AS ( … )`: CTE (Common Table Expression).**
+CTE, sorgunun içinde adı olan geçici bir ara tablo tanımlar. Burada `sonuc` adlı bu tablonun her satırı "bir takımın bir maçtaki sonucu"dur: takım id'si, attığı (`ag`) ve yediği (`yg`). Bir maç bu tabloda iki satır üretir; biri ev sahibi, biri deplasman için. Bu dönüşüm sayesinde ana sorgu ev sahibi ve deplasman ayrımıyla uğraşmaz.
+
+**2. İlk `SELECT … FROM matches m JOIN match_results r ON r.match_id = m.id`.**
+Maçı sonucuyla birleştirir. `JOIN` (INNER JOIN) yalnızca iki tarafta da eşleşmesi olan satırları getirir; bu yüzden sonucu girilmemiş maçlar burada kendiliğinden düşer. Bu satırlar ev sahibi gözündendir: takım `home_team_id`, attığı `home_score`, yediği `away_score`.
+
+**3. `WHERE m.tournament_id = :turnuvaId AND m.status = 'OYNANDI'`.**
+Yalnızca istenen turnuvanın oynanmış maçları alınır. IPTAL veya PLANLANDI bir maça yanlışlıkla sonuç girilmiş olsa bile sayılmaz. Filtre toplama işleminden önce uygulandığı için diğer turnuvaların satırları hiç işlenmez.
+
+**4. `UNION ALL` ve ikinci `SELECT`.**
+Aynı maçları bu kez deplasman gözünden okur: takım `away_team_id`, attığı `away_score`, yediği `home_score`. `UNION ALL` iki sonucu alt alta ekler. `UNION` yerine `UNION ALL` kullanıldı, çünkü `UNION` tekrar eden satırları siler. Örneğin aynı takımın iki ayrı maçı 1–0 bitti ve iki satır aynı göründü diyelim; `UNION` bunlardan birini silerdi. `UNION ALL` silmez ve tekrar arama işini de yapmadığı için daha hızlıdır.
+
+**5. `FROM tournament_teams tt JOIN tournaments tr … JOIN teams t …`.**
+Ana sorgu maçlardan değil, turnuvaya kayıtlı takımlardan başlar. `WHERE tt.tournament_id = :turnuvaId AND tt.status = 'ONAYLANDI'` koşulu listeye yalnızca onaylı takımları alır. `tournaments` tablosu puan kuralı için gereken spor türünü (`sport_type`), `teams` tablosu da takım adını ve fakültesini getirir.
+
+**6. `LEFT JOIN sonuc s ON s.team_id = tt.team_id`.**
+Her takımı `sonuc` tablosundaki maç satırlarıyla eşleştirir. `LEFT JOIN`, soldaki tablodaki (takımlar) her satırı, sağda eşi olmasa da korur. Henüz maç oynamamış bir takım listeden düşmez; `s.*` kolonları NULL olan tek bir satırla gelir. Burada INNER JOIN kullanılsaydı bu takımlar tabloda hiç görünmezdi.
+
+**7. `GROUP BY t.id, t.name, t.faculty_or_city`.**
+Aynı takıma ait tüm maç satırlarını tek bir gruba toplar. `COUNT` ve `SUM` gibi aggregate fonksiyonlar her grup için ayrı ayrı çalışır, böylece her takım için tek bir özet satır çıkar. SELECT'te aggregate içinde olmayan kolonlar (ad, fakülte) GROUP BY'da da yer almalıdır.
+
+**8. `COUNT(s.team_id)`: O.**
+`COUNT(kolon)` NULL olmayan değerleri sayar. Maçı olmayan takımın tek satırında `s.team_id` NULL olduğu için sonuç 0 çıkar. Burada `COUNT(*)` kullanılsaydı bu takım için yanlış olarak 1 sayılırdı.
+
+**9. `SUM(CASE WHEN s.ag > s.yg THEN 1 ELSE 0 END)`: G (B ve M aynı kalıpla).**
+`CASE`, SQL'deki if/else ifadesidir. Her maç satırı için galibiyetse 1, değilse 0 üretir; `SUM` bunları toplayarak galibiyet sayısını verir. Maçı olmayan takımda karşılaştırma NULL verir, `ELSE 0` devreye girer ve sonuç 0 olur.
+
+**10. `COALESCE(SUM(s.ag), 0)`: AG, YG, Av.**
+Toplanacak bütün değerler NULL ise `SUM` sonucu NULL döner. `COALESCE` bu durumda NULL yerine 0 yazar. Averaj, her maçtaki farkların toplamıdır (`ag - yg`).
+
+**11. Puan `SUM(CASE … CASE tr.sport_type … END …)`.**
+Dıştaki CASE maçın sonucunu (galibiyet, beraberlik, mağlubiyet) belirler; içteki CASE bu sonucun o spor türünde kaç puan ettiğini verir. Örneğin galibiyet basketbolda 2, diğer sporlarda 3 puan; beraberlik yalnızca futbolda 1 puan; mağlubiyet yalnızca basketbolda 1 puan eder. `SUM` maç başına puanları toplar. Puan kuralı böylece tamamen SQL'in içinde, tek bir yerde durur.
+
+**12. `ORDER BY "points" DESC, "goalDifference" DESC, "goalsFor" DESC, t.name COLLATE "tr-TR-x-icu"`.**
+Sıralama sırasıyla puana, averaja ve atılan gole göre büyükten küçüğe yapılır. Hepsi eşitse takım adı Türkçe alfabe kurallarıyla sıralanır. Takma adlar çift tırnak içinde yazıldı, çünkü PostgreSQL tırnaksız adları küçük harfe çevirir. Spring Data da sonucu bu tırnaklı adlar üzerinden Java'daki `PuanSatiri` arayüzüne (`getPoints()` vb.) eşler.

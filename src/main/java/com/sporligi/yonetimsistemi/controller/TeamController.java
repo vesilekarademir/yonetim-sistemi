@@ -2,7 +2,6 @@ package com.sporligi.yonetimsistemi.controller;
 
 import com.sporligi.yonetimsistemi.entity.Team;
 import com.sporligi.yonetimsistemi.repository.TeamRepository;
-import com.sporligi.yonetimsistemi.service.StandingService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,18 +12,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 public class TeamController {
 
     private final TeamRepository teamRepository;
-    private final StandingService standingService;
 
-    public TeamController(TeamRepository teamRepository, StandingService standingService) {
+    public TeamController(TeamRepository teamRepository) {
         this.teamRepository = teamRepository;
-        this.standingService = standingService;
-    }
-
-    // Ana sayfa: Puan tablosunu dinamik hesaplayarak getirir
-    @GetMapping("/")
-    public String index(Model model) {
-        model.addAttribute("standings", standingService.calculateStandings());
-        return "index";
     }
 
     // Takım ekleme formunu açan GET isteği

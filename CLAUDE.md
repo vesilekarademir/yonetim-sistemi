@@ -79,6 +79,7 @@ Migration'lar:
 - Arayüz metinleri Türkçe yazılır; Thymeleaf + Bootstrap 5 kullanılır.
 - Her değişiklik küçük adımlarla yapılır. Büyük değişikliklerden önce plan sunulur ve her adım için ayrı onay alınır. Veri silen işlemlerden (DROP/TRUNCATE/DELETE) önce ayrıca onay istenir.
 - Şifre veya gizli bilgi hiçbir dosyaya yazılmaz. Veritabanı şifresi `DB_PASSWORD` ortam değişkeninden okunur.
+- Her adımın sonunda `docs/rapor-notlari.md` dosyasına o adımın tasarım kararlarını (gerekçesiyle) ve test sonuçlarını 3-6 madde olarak ekle.
 - **Git:** Her adımın sonunda, uygulamanın açıldığı doğrulandıktan sonra `Adım <n>: <özet>` mesajıyla commit atılır. Commit'ten önce, commit'e girecek dosyalar gerçek şifre için grep ile taranır. `target/`, `*.dump`, `*.sql.bak` ve `.env` ignore edilir; yedekler proje klasörünün dışında tutulur.
 
 ## Çalıştırma
@@ -103,9 +104,10 @@ Güncel durum:
 - Şema V1–V3 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım ve saha adları tekildir.
-- Puan tablosu hâlâ `StandingService` içinde Java döngüsüyle hesaplanıyor; 7. adımda native SQL'e taşınacak. Kodda henüz hiç native SQL veya `GROUP BY` yok.
-  - **Hata:** `StandingService` tüm `match_results` satırlarını turnuva ve spor ayırmadan topluyor. Seed ile ana sayfada futbol ve basketbol skorları tek tabloda toplanıyor.
-- Ekranlar: yalnızca `/` (puan tablosu) ve `/takim-ekle` var. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
+  - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
+  - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
+- Ekranlar: yalnızca `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu` ve `/takim-ekle` var. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -128,10 +130,10 @@ Adımlar:
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
 Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır** (7. adım 6'dan önce yapılır).
-- [ ] 7. Puan tablosu native SQL'e taşınır: `/turnuva/{id}/puan-durumu`.
-  - Sorgu: `matches` JOIN `match_results` JOIN `tournament_teams`, GROUP BY takım. Sıralama: puan, averaj, atılan gol.
-  - `StandingService`'teki Java döngüsü silinir ve karışık turnuva hatası düzelir.
-  - Test: seed'deki futbol tablosu (Anadolu FK 13 puan) doğrulanır.
+- [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
+  - 58/58 test geçti.
+  - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
+  - Kararlar ve sorgunun satır satır açıklaması: `docs/rapor-notlari.md`.
 - [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
 - [ ] 8. Ortak şablon düzeni: navbar/layout fragment'ı. `BusinessRuleException` mesajı ekranda uyarı olarak gösterilir (`@ControllerAdvice` + flash mesaj). Navbar'dan turnuvalara ve puan tablosuna ulaşılır.
 - [ ] 9. Turnuva oluşturma ve listeleme: `TournamentService`, form ve doğrulama (tarih aralığı, spor türü). Ekranlar: `/turnuvalar`, `/turnuva-ekle`.
