@@ -19,7 +19,7 @@
 - PostgreSQL 17 (JDBC sürücüsünün sürümünü Boot BOM yönetir)
 - Lombok, Thymeleaf, Bootstrap 5.3.3 (CDN)
 - Maven Wrapper (Maven 3.10.0)
-- Flyway: **henüz yok**, yol haritasının 2. adımında eklenecek (`spring-boot-starter-flyway` + `flyway-database-postgresql`)
+- Flyway (`spring-boot-starter-flyway` + `flyway-database-postgresql`; sürümleri Boot BOM yönetir), `ddl-auto=validate`
 
 ## Paket yapısı
 Ana paket: `com.sporligi.yonetimsistemi`
@@ -78,18 +78,18 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
   (PATH'teki `PostgreSQL\16\bin` yolu geçersiz olduğu için tam yol kullanılmalıdır.)
 
 ## Mevcut durum ve yol haritası
-Başlangıç durumu (2026-12-07):
-- Flyway yok; `ddl-auto=update` kullanılıyor.
-- Şifre `application.properties` içinde açık metin olarak duruyordu (1. adımda düzeltildi).
-- Veritabanında entity'lerde olmayan eski kolonlar var (`players.team_id`, `teams.played/won/points` vb.).
-- Puan tablosu `StandingService` içinde Java döngüsüyle hesaplanıyor.
-- `DataInitializer` çalışmıyor, çünkü `teams` tablosu dolu.
+Güncel durum:
+- Şema `V1__init.sql` ile kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ck_`, `ix_`).
+  - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
+  - `matches.status` değerleri: `SCHEDULED`, `COMPLETED`, `CANCELLED`.
+- Puan tablosu hâlâ `StandingService` içinde Java döngüsüyle hesaplanıyor (6. adımda native SQL'e taşınacak).
+- Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
 - [x] 0. CLAUDE.md
 - [x] 1. DB şifresini `${DB_PASSWORD}` ortam değişkenine taşıma (değişken tanımlı değilse uygulama "password authentication failed for user postgres" hatasıyla kapanır)
-- [ ] 2. Temiz V1 ile Flyway kurulumu: pg_dump yedeği, eski tabloların silinmesi (ayrıca onay alınacak), `V1__init.sql`, `ddl-auto=validate`, `DataInitializer`'ın silinmesi
-- [ ] 3. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`
+- [x] 2. Temiz V1 ile Flyway kurulumu: eski şema `C:\Users\LENOVO\Downloads\yedek\spor_ligi_db_2026-12-07.dump` dosyasına yedeklendi ve silindi; `V1__init.sql` eklendi, `ddl-auto=validate` yapıldı, `DataInitializer` silindi
+- [ ] 3. Dev seed: `application-dev.properties` + `db/seed/R__ornek_veri.sql`. Takım adları eski veriden alınır: Anadolu FK, Boğaziçi Spor, Ege Kaplanları, Toros Gençlik, Hukuk Kartalları. Dosyanın sonunda `setval` çağrıları olur. Testte seed'den sonra `/takim-ekle` ile duplicate key hatası alınmadan kayıt eklenebildiği doğrulanır.
 - [ ] 4. `V2`: `tournament_teams` tablosu + `team_players.joined_at/left_at` + tek aktif takım için partial unique index
 - [ ] 5. `V3`: aynı gün trigger'ı (advisory lock) + `MatchService` + INSERT/UPDATE/eşzamanlılık testleri (`spor_ligi_test`)
 - [ ] 6. Turnuva bazlı, native SQL ile hesaplanan puan tablosu (`/turnuva/{id}/puan-durumu`)
