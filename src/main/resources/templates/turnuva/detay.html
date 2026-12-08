@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'turnuvalar')}">
+<head>
+    <title th:text="|${t.name} · Amatör Spor Ligi|">Turnuva · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sl-yol">
+            <li class="breadcrumb-item"><a th:href="@{/turnuvalar}">Turnuvalar</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${t.name}">Turnuva</li>
+        </ol>
+    </nav>
+
+    <!-- Turnuva bilgileri -->
+    <section class="sl-kart mb-3">
+        <div class="sl-kart-baslik">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span th:replace="~{fragments/bilesenler :: sporRozeti(${t.sportType})}"></span>
+                    <span th:replace="~{fragments/bilesenler :: durumRozeti(${t.durum})}"></span>
+                </div>
+                <h1 class="sl-detay-baslik" th:text="${t.name}">Turnuva</h1>
+                <div class="sl-aciklama">
+                    <i class="bi bi-calendar3"></i>
+                    <span th:replace="~{fragments/bilesenler :: tarihAraligi(${t.startDate}, ${t.endDate})}"></span>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/turnuva/{id}/puan-durumu(id=${t.id})}" class="btn btn-sl-vurgu">
+                    <i class="bi bi-list-ol"></i> Puan Tablosu
+                </a>
+                <a th:href="@{/turnuvalar/{id}/duzenle(id=${t.id})}" class="btn btn-outline-secondary">
+                    <i class="bi bi-pencil"></i> Düzenle
+                </a>
+                <form th:action="@{/turnuvalar/{id}/sil(id=${t.id})}" method="post" class="d-inline"
+                      th:if="${silmeEngeli == null}"
+                      onsubmit="return confirm('Turnuva silinsin mi? Bu işlem geri alınamaz.');">
+                    <button type="submit" class="btn btn-outline-danger">
+                        <i class="bi bi-trash"></i> Sil
+                    </button>
+                </form>
+                <button type="button" class="btn btn-outline-danger" disabled
+                        th:if="${silmeEngeli != null}" th:title="${silmeEngeli}">
+                    <i class="bi bi-trash"></i> Sil
+                </button>
+            </div>
+        </div>
+        <div class="sl-kart-alt" th:if="${silmeEngeli != null}">
+            <i class="bi bi-info-circle"></i> <span th:text="${silmeEngeli}">Silinemez.</span>
+        </div>
+    </section>
+
+    <div class="row g-3">
+        <!-- Maç özeti (sayılar TournamentRepository'deki native sorgudan) -->
+        <div class="col-lg-5">
+            <section class="sl-kart h-100">
+                <div class="sl-kart-baslik"><h2>Maç Özeti</h2></div>
+                <div class="sl-kart-govde">
+                    <div class="sl-mini-istatistikler sl-mini-izgara">
+                        <div>
+                            <span class="sl-mini-deger" th:text="${t.onayliTakim}">8</span>
+                            <span class="sl-mini-etiket">onaylı takım</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="|${t.oynananMac} / ${t.toplamMac}|">20 / 28</span>
+                            <span class="sl-mini-etiket">oynanan / toplam maç</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${t.planliMac}">0</span>
+                            <span class="sl-mini-etiket">planlandı</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${t.taslakMac}">0</span>
+                            <span class="sl-mini-etiket">taslak (tarihsiz)</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${t.iptalMac}">0</span>
+                            <span class="sl-mini-etiket">iptal</span>
+                        </div>
+                    </div>
+                    <p class="sl-aciklama mt-3 mb-0" th:if="${t.tumMac == 0}">
+                        Bu turnuvada henüz maç yok. Fikstür, başvurular onaylandıktan sonra oluşturulacak.
+                    </p>
+                </div>
+            </section>
+        </div>
+
+        <!-- Başvurular: 10. adımda doldurulacak -->
+        <div class="col-lg-7">
+            <section class="sl-kart h-100">
+                <div class="sl-kart-baslik">
+                    <h2>Başvurular</h2>
+                    <span class="sl-aciklama" th:text="|${t.basvuru} başvuru|">0 başvuru</span>
+                </div>
+                <div class="sl-bos">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                    Başvurular 10. adımda eklenecek
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

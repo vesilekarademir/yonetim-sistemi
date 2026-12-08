@@ -151,3 +151,28 @@ Sıralama sırasıyla puana, averaja ve atılan gole göre büyükten küçüğe
   - 67/67 test geçti: 58 eski, `TasarimTest` 6, `HataSayfasiTest` 3.
   - Dev seed ile `/`, `/turnuva/1..3/puan-durumu` ve `/takim-ekle` 200 döndü; olmayan adres ve olmayan turnuva 404 döndü.
   - Sayfalar tarayıcıda masaüstü (1280 px) ve mobil (375 px) genişlikte kontrol edildi.
+
+## Adım 9: Turnuvalar
+
+- **Liste sayıları tek bir native SQL sorgusundan gelir** (`TournamentRepository.turnuvaListesi`):
+  - `tournaments` tablosuna başvurular ve maçlar LEFT JOIN ile bağlanır; böylece takımı ve maçı olmayan turnuva da 0 sayılarla görünür.
+  - İki LEFT JOIN satırları çoğaltır (başvuru × maç). Bu yüzden sayımlar `COUNT(DISTINCT …)` ile yapılır, duruma göre ayrım `FILTER (WHERE …)` ile; sonuç `GROUP BY t.id` ile tek satıra iner.
+  - Toplam maça iptal edilenler girmez; detay sayfasındaki maç özeti (planlı, taslak, iptal) de aynı sorgudan gelir.
+- **Turnuva durumu SQL'de CASE ile hesaplanır.** Bugünün tarihi sorguya parametre olarak verilir; böylece testler sabit bir tarihle çalışır. Sınır günleri "Devam ediyor" sayılır. NULL tarih o tarafta sınırsız kabul edilir; bu, maç servisindeki tarih aralığı kuralıyla tutarlıdır.
+- **Doğrulama iki katmanlıdır:**
+  - Formda Bean Validation (`TurnuvaForm`): boş ad, seçilmemiş spor, eksik tarih, ters tarih aralığı.
+  - Veritabanında kısıtlar: mevcut `ck_tournaments_dates` ve `ck_tournaments_sport_type`, yeni `ux_tournaments_name` (V4, `lower(name)` üzerinde; büyük-küçük harf farkı gözetilmez).
+  - Servis kayıttan önce adı kontrol eder. DB hataları `DbErrorTranslator` ile Türkçe mesaja çevrilir ve formun üstünde gösterilir; 500 sayfası açılmaz.
+  - Testlerde servis ve form bilerek atlanıp DB kısıtlarının tek başına da çalıştığı doğrulandı.
+- **Silme ve spor türü kuralları serviste:**
+  - `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için DB başvuruları sessizce silerdi. Bu yüzden maçı veya başvurusu olan turnuva serviste reddedilir; detay sayfasında silme butonu pasiftir ve nedeni yazılıdır.
+  - Maçı olan turnuvada spor türü kilitlidir, çünkü puan kuralı spor türüne bağlıdır. Formda alan pasiftir, servis de ayrıca reddeder (elle değiştirilmiş isteğe karşı).
+  - Düzenlemede tarih aralığı, iptal edilmemiş bir maçı dışarıda bırakacak şekilde daraltılamaz.
+- **Arayüz:**
+  - Navbar'da Turnuvalar artık bağlantı. Puan tablosundaki turnuva adı detay sayfasına gider.
+  - Spor, durum ve tarih rozetleri ortak `fragments/bilesenler.html` dosyasına taşındı. Yeni stiller (kart bağlantısı, durum rozetleri, sayı kutuları) yalnızca `app.css`'e eklendi.
+  - Flash'lı yönlendirmede URL'e `;jsessionid` eklenmesin diye oturum yalnızca çerezle izleniyor (`server.servlet.session.tracking-modes=cookie`).
+- **Test sonuçları:**
+  - 99/99 test geçti: 67 eski, `TurnuvaListesiTest` 6, `TournamentServiceTest` 12, `TurnuvaSayfaTest` 14.
+  - Dev seed ile liste doğru çıktı: futbolda 8 onaylı takım ve 20/27 maç (27 = 20 oynanan + 3 planlı + 4 taslak; 1 iptal hariç), basketbolda 4 ve 4/4, voleybolda 0 ve 0/0 (Yaklaşan).
+  - Tarayıcıda (masaüstü ve mobil) şunlar denendi: büyük-küçük harf farklı aynı ad (formun üstünde hata), oluşturma (yeni id 4, duplicate key yok), ters tarihle düzenleme (alan hatası), düzeltilmiş düzenleme ve silme.

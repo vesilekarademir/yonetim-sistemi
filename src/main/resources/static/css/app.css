@@ -182,6 +182,116 @@ body.sl-body {
     color: var(--sl-metin-soluk);
 }
 
+/* Tıklanabilir kart (ör. turnuva listesi): kartın tamamı bağlantıdır */
+.sl-kart-link {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.sl-kart-link:hover,
+.sl-kart-link:focus-visible {
+    color: inherit;
+    border-color: var(--sl-vurgu);
+    box-shadow: 0 6px 20px rgba(20, 33, 61, 0.12);
+    transform: translateY(-2px);
+}
+
+.sl-kart-link .sl-kart-govde {
+    flex: 1 0 auto;
+}
+
+.sl-turnuva-ad {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin: 0.25rem 0 0.35rem;
+}
+
+.sl-detay-baslik {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin: 0.15rem 0 0.25rem;
+}
+
+/* Başlık içindeki bağlantı (ör. puan tablosunda turnuva adı → detay) */
+.sl-baslik-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.sl-baslik-link:hover {
+    color: var(--sl-ana-acik);
+    text-decoration: underline;
+    text-decoration-color: var(--sl-vurgu);
+    text-underline-offset: 0.2em;
+}
+
+/* Breadcrumb */
+.sl-yol {
+    font-size: 0.85rem;
+    margin-bottom: 0.75rem;
+}
+
+/* Durum rozetleri (turnuva: yaklaşan / devam ediyor / tamamlandı) */
+.sl-durum-rozeti {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.sl-durum-devam {
+    color: #0f5132;
+    background: var(--sl-basari-soluk);
+}
+
+.sl-durum-yaklasan {
+    color: var(--sl-ana-acik);
+    background: var(--sl-ana-soluk);
+}
+
+.sl-durum-tamamlandi {
+    color: var(--sl-metin-soluk);
+    background: #eceef2;
+}
+
+/* Küçük sayı kutuları (kart altı, maç özeti) */
+.sl-mini-istatistikler {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+}
+
+.sl-mini-istatistikler > div {
+    display: flex;
+    flex-direction: column;
+}
+
+.sl-mini-deger {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--sl-ana);
+    font-variant-numeric: tabular-nums;
+}
+
+.sl-mini-etiket {
+    font-size: 0.75rem;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-mini-izgara {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+}
+
 /* ------------------------------------------------------------------ tablo */
 
 .sl-tablo {

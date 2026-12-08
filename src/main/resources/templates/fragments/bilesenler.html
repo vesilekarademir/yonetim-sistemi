@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Sayfalar arası ortak küçük bileşenler (rozetler, tarih aralığı). Stilleri app.css'tedir. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Spor türü rozeti: FUTBOL | BASKETBOL | VOLEYBOL -->
+<span th:fragment="sporRozeti(spor)" class="sl-spor-rozeti" th:switch="${spor}">
+    <th:block th:case="'FUTBOL'">⚽ Futbol</th:block>
+    <th:block th:case="'BASKETBOL'">🏀 Basketbol</th:block>
+    <th:block th:case="'VOLEYBOL'">🏐 Voleybol</th:block>
+    <th:block th:case="*" th:text="${spor}">Spor</th:block>
+</span>
+
+<!-- Turnuva durum rozeti: YAKLASAN | DEVAM_EDIYOR | TAMAMLANDI (SQL'de hesaplanır) -->
+<span th:fragment="durumRozeti(durum)" class="sl-durum-rozeti" th:switch="${durum}"
+      th:classappend="${durum == 'YAKLASAN'} ? 'sl-durum-yaklasan' : (${durum == 'TAMAMLANDI'} ? 'sl-durum-tamamlandi' : 'sl-durum-devam')">
+    <th:block th:case="'YAKLASAN'"><i class="bi bi-hourglass-split"></i> Yaklaşan</th:block>
+    <th:block th:case="'TAMAMLANDI'"><i class="bi bi-check2-all"></i> Tamamlandı</th:block>
+    <th:block th:case="*"><i class="bi bi-play-circle"></i> Devam ediyor</th:block>
+</span>
+
+<!-- Tarih aralığı: NULL tarih "belirsiz" yazılır -->
+<span th:fragment="tarihAraligi(bas, bit)">
+    <th:block th:text="${bas != null} ? ${#temporals.format(bas, 'dd.MM.yyyy')} : 'belirsiz'">01.11.2026</th:block>
+    –
+    <th:block th:text="${bit != null} ? ${#temporals.format(bit, 'dd.MM.yyyy')} : 'belirsiz'">15.01.2027</th:block>
+</span>
+
+</body>
+</html>

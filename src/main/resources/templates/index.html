@@ -21,12 +21,9 @@
         <div class="sl-kart-baslik">
             <div>
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span class="sl-spor-rozeti" th:switch="${seciliTurnuva.sportType}">
-                        <th:block th:case="'FUTBOL'">⚽ Futbol</th:block>
-                        <th:block th:case="'BASKETBOL'">🏀 Basketbol</th:block>
-                        <th:block th:case="'VOLEYBOL'">🏐 Voleybol</th:block>
-                    </span>
-                    <h2 th:text="${seciliTurnuva.name}">Turnuva</h2>
+                    <span th:replace="~{fragments/bilesenler :: sporRozeti(${seciliTurnuva.sportType})}"></span>
+                    <h2><a class="sl-baslik-link" th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})}"
+                           th:text="${seciliTurnuva.name}" title="Turnuva detayı">Turnuva</a></h2>
                 </div>
                 <!-- Yalnızca açıklama; puanın kendisi SQL'de hesaplanır (StandingRepository) -->
                 <div class="sl-aciklama" th:switch="${seciliTurnuva.sportType}">

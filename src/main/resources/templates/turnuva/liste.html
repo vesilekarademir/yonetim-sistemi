@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'turnuvalar')}">
+<head>
+    <title>Turnuvalar · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik d-flex flex-wrap justify-content-between align-items-end gap-2">
+        <div>
+            <h1>Turnuvalar</h1>
+            <p>Futbol, basketbol ve voleybol turnuvaları</p>
+        </div>
+        <a th:href="@{/turnuvalar/yeni}" class="btn btn-sl-vurgu">
+            <i class="bi bi-plus-lg"></i> Yeni Turnuva
+        </a>
+    </div>
+
+    <div class="sl-kart sl-bos" th:if="${#lists.isEmpty(turnuvalar)}">
+        <i class="bi bi-flag fs-2 d-block mb-2"></i>
+        Henüz turnuva yok. İlk turnuvayı "Yeni Turnuva" ile oluşturabilirsiniz.
+    </div>
+
+    <div class="row g-3" th:unless="${#lists.isEmpty(turnuvalar)}">
+        <div class="col-md-6 col-xl-4" th:each="t : ${turnuvalar}">
+            <a class="sl-kart sl-kart-link sl-turnuva-kart" th:href="@{/turnuvalar/{id}(id=${t.id})}">
+                <div class="sl-kart-govde">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span th:replace="~{fragments/bilesenler :: sporRozeti(${t.sportType})}"></span>
+                        <span th:replace="~{fragments/bilesenler :: durumRozeti(${t.durum})}"></span>
+                    </div>
+                    <h2 class="sl-turnuva-ad" th:text="${t.name}">Turnuva</h2>
+                    <div class="sl-aciklama">
+                        <i class="bi bi-calendar3"></i>
+                        <span th:replace="~{fragments/bilesenler :: tarihAraligi(${t.startDate}, ${t.endDate})}"></span>
+                    </div>
+                </div>
+                <div class="sl-kart-alt sl-mini-istatistikler">
+                    <div>
+                        <span class="sl-mini-deger" th:text="${t.onayliTakim}">8</span>
+                        <span class="sl-mini-etiket">onaylı takım</span>
+                    </div>
+                    <div>
+                        <span class="sl-mini-deger" th:text="|${t.oynananMac} / ${t.toplamMac}|">20 / 28</span>
+                        <span class="sl-mini-etiket">oynanan / toplam maç</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -49,4 +49,21 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
                                  @Param("excludeMatchId") long excludeMatchId);
 
     List<Match> findByTournamentId(Long tournamentId);
+
+    long countByTournamentId(Long tournamentId);
+
+    /**
+     * Turnuvanın tarih aralığı daraltılırken: iptal edilmemiş, tarihli bir maç yeni aralığın dışında kalıyor mu?
+     * (MatchService maç tarihini turnuva aralığında tutar; düzenleme bu kuralı bozmamalı.)
+     */
+    @Query("""
+            SELECT COUNT(m) > 0 FROM Match m
+             WHERE m.tournament.id = :tournamentId
+               AND m.status <> com.sporligi.yonetimsistemi.entity.MatchStatus.IPTAL
+               AND m.matchDate IS NOT NULL
+               AND (m.matchDate < :baslangic OR m.matchDate > :bitis)
+            """)
+    boolean existsMatchOutsideRange(@Param("tournamentId") Long tournamentId,
+                                    @Param("baslangic") LocalDate baslangic,
+                                    @Param("bitis") LocalDate bitis);
 }

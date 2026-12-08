@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- Oluşturma (turnuvaId == null) ve düzenleme formu -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'turnuvalar')}">
+<head>
+    <title th:text="${turnuvaId == null} ? 'Yeni Turnuva · Amatör Spor Ligi' : 'Turnuvayı Düzenle · Amatör Spor Ligi'">Turnuva · Amatör Spor Ligi</title>
+</head>
+<body>
+<main th:with="yeni=${turnuvaId == null}">
+    <div class="row justify-content-center">
+        <div class="col-lg-7 col-md-9">
+            <div class="sl-sayfa-baslik">
+                <h1 th:text="${yeni} ? 'Yeni Turnuva' : 'Turnuvayı Düzenle'">Yeni Turnuva</h1>
+                <p th:text="${yeni} ? 'Takımlar turnuva oluşturulduktan sonra başvurabilir.' : 'Ad ve tarihler değiştirilebilir; maçı olan turnuvanın spor türü değiştirilemez.'">Açıklama</p>
+            </div>
+
+            <div class="sl-kart">
+                <div class="sl-kart-govde">
+                    <!-- Servis veya veritabanı kuralı ihlali (aynı ad, tarih kısıtı vb.): formun üstünde -->
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Bu adla bir turnuva zaten var.</div>
+                    </div>
+
+                    <form th:action="${yeni} ? @{/turnuvalar/yeni} : @{/turnuvalar/{id}/duzenle(id=${turnuvaId})}"
+                          th:object="${form}" method="post" class="sl-form" novalidate>
+                        <div class="mb-3">
+                            <label for="ad" class="form-label">Turnuva Adı</label>
+                            <input type="text" th:field="*{ad}" class="form-control" maxlength="100"
+                                   th:errorclass="is-invalid" placeholder="Örn: Güz Futbol Ligi 2026">
+                            <div class="invalid-feedback" th:errors="*{ad}">Hata</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="sporTuru" class="form-label">Spor Türü</label>
+                            <th:block th:unless="${sporKilitli}">
+                                <select th:field="*{sporTuru}" class="form-select" th:errorclass="is-invalid">
+                                    <option value="">Seçin…</option>
+                                    <option value="FUTBOL">⚽ Futbol</option>
+                                    <option value="BASKETBOL">🏀 Basketbol</option>
+                                    <option value="VOLEYBOL">🏐 Voleybol</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{sporTuru}">Hata</div>
+                            </th:block>
+                            <th:block th:if="${sporKilitli}">
+                                <!-- Pasif alan gönderilmez; değer gizli alanla taşınır, servis de ayrıca kontrol eder. -->
+                                <input type="hidden" th:field="*{sporTuru}">
+                                <select id="sporTuruKilitli" class="form-select" disabled>
+                                    <option th:text="*{sporTuru == 'FUTBOL'} ? '⚽ Futbol' : (*{sporTuru == 'BASKETBOL'} ? '🏀 Basketbol' : '🏐 Voleybol')">Futbol</option>
+                                </select>
+                                <div class="form-text"><i class="bi bi-lock"></i> Turnuvanın maçı olduğu için spor türü değiştirilemez.</div>
+                            </th:block>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label for="baslangic" class="form-label">Başlangıç Tarihi</label>
+                                <input type="date" th:field="*{baslangic}" class="form-control" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:errors="*{baslangic}">Hata</div>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="bitis" class="form-label">Bitiş Tarihi</label>
+                                <input type="date" th:field="*{bitis}" class="form-control"
+                                       th:classappend="${#fields.hasErrors('bitis') or #fields.hasErrors('tarihAraligiGecerli')} ? 'is-invalid'">
+                                <div class="invalid-feedback" th:errors="*{bitis}">Hata</div>
+                                <div class="invalid-feedback" th:errors="*{tarihAraligiGecerli}">Hata</div>
+                            </div>
+                        </div>
+
+                        <div class="sl-form-butonlar">
+                            <a th:href="${yeni} ? @{/turnuvalar} : @{/turnuvalar/{id}(id=${turnuvaId})}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Vazgeç
+                            </a>
+                            <button type="submit" class="btn btn-sl-ana px-4">
+                                <i class="bi bi-check-lg"></i> Kaydet
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

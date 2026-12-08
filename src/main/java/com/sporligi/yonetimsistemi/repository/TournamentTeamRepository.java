@@ -10,6 +10,8 @@ public interface TournamentTeamRepository extends JpaRepository<TournamentTeam, 
 
     List<TournamentTeam> findByTournamentId(Long tournamentId);
 
+    long countByTournamentId(Long tournamentId);
+
     /** Takımın turnuvadaki başvurusu verilen durumda mı (ör. ONAYLANDI)? Serviste kontrol edilir, DB'de değil. */
     boolean existsByTournamentIdAndTeamIdAndStatus(Long tournamentId, Long teamId, RegistrationStatus status);
 }

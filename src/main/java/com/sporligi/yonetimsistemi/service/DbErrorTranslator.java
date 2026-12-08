@@ -3,12 +3,15 @@ package com.sporligi.yonetimsistemi.service;
 import org.springframework.stereotype.Component;
 
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Veritabanı trigger ve kısıt hatalarını Türkçe iş kuralı mesajına çevirir.
  *
- * Hata kodları V3__same_day_trigger.sql'deki RAISE ... USING ERRCODE değerleridir.
+ * Trigger hata kodları V3__same_day_trigger.sql'deki RAISE ... USING ERRCODE değerleridir.
+ * Kısıt ihlallerinde (23505 tekillik, 23514 CHECK, 23503 yabancı anahtar) mesaj kısıtın adına göre seçilir.
  * PostgreSQL sürücüsü runtime scope'ta olduğu için yalnızca java.sql.SQLException ve
  * Hibernate'in ConstraintViolationException'ı kullanılır.
  */
@@ -19,9 +22,21 @@ public class DbErrorTranslator {
     static final String SL002_MESAJ = "İstatistik girilen takım bu maçta oynamıyor.";
     static final String SL003_MESAJ = "Oyuncu maç tarihinde bu takımın kadrosunda değil ya da maçın tarihi atanmamış.";
     static final String SAHA_DOLU_MESAJ = "Saha bu tarih ve saatte dolu.";
+    static final String TURNUVA_ADI_MESAJ = "Bu adla bir turnuva zaten var.";
+    static final String TURNUVA_TARIH_MESAJ = "Bitiş tarihi başlangıç tarihinden önce olamaz.";
+    static final String TURNUVA_SPOR_MESAJ = "Spor türü futbol, basketbol veya voleybol olmalıdır.";
+    static final String TURNUVA_MACI_VAR_MESAJ = "Turnuvanın maçı olduğu için silinemez.";
 
-    private static final String UNIQUE_VIOLATION = "23505";
-    private static final String VENUE_SLOT_INDEX = "ux_matches_venue_slot";
+    /** Kısıt ihlali SQLState'leri: tekillik, CHECK, yabancı anahtar. */
+    private static final Set<String> KISIT_IHLALI = Set.of("23505", "23514", "23503");
+
+    /** Tanınan kısıtlar ve Türkçe mesajları. */
+    private static final Map<String, String> KISIT_MESAJLARI = Map.of(
+            "ux_matches_venue_slot", SAHA_DOLU_MESAJ,
+            "ux_tournaments_name", TURNUVA_ADI_MESAJ,
+            "ck_tournaments_dates", TURNUVA_TARIH_MESAJ,
+            "ck_tournaments_sport_type", TURNUVA_SPOR_MESAJ,
+            "fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ);
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {
@@ -32,21 +47,33 @@ public class DbErrorTranslator {
                 constraintName = cve.getConstraintName();
             }
             if (t instanceof SQLException sql && sql.getSQLState() != null) {
-                switch (sql.getSQLState()) {
+                String state = sql.getSQLState();
+                switch (state) {
                     case "SL001": return Optional.of(new BusinessRuleException(SL001_MESAJ, error));
                     case "SL002": return Optional.of(new BusinessRuleException(SL002_MESAJ, error));
                     case "SL003": return Optional.of(new BusinessRuleException(SL003_MESAJ, error));
-                    case UNIQUE_VIOLATION:
-                        if (VENUE_SLOT_INDEX.equals(constraintName)
-                                || String.valueOf(sql.getMessage()).contains(VENUE_SLOT_INDEX)) {
-                            return Optional.of(new BusinessRuleException(SAHA_DOLU_MESAJ, error));
-                        }
-                        break;
                     default:
+                        if (KISIT_IHLALI.contains(state)) {
+                            Optional<String> mesaj = kisitMesaji(constraintName, String.valueOf(sql.getMessage()));
+                            if (mesaj.isPresent()) {
+                                return Optional.of(new BusinessRuleException(mesaj.get(), error));
+                            }
+                        }
                         break;
                 }
             }
         }
         return Optional.empty();
+    }
+
+    /** Önce Hibernate'in bulduğu kısıt adına, bulunamazsa sürücü mesajında geçen ada bakar. */
+    private static Optional<String> kisitMesaji(String constraintName, String surucuMesaji) {
+        if (constraintName != null && KISIT_MESAJLARI.containsKey(constraintName)) {
+            return Optional.of(KISIT_MESAJLARI.get(constraintName));
+        }
+        return KISIT_MESAJLARI.entrySet().stream()
+                .filter(e -> surucuMesaji.contains("\"" + e.getKey() + "\""))
+                .map(Map.Entry::getValue)
+                .findFirst();
     }
 }

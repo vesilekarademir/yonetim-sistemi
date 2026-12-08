@@ -43,6 +43,7 @@ Migration'lar:
 - `V1__init.sql`: temel şema
 - `V2__schema_completion.sql`: transfer geçmişi, turnuva başvurusu, maç planlama, saha slotu, oyuncu istatistikleri
 - `V3__same_day_trigger.sql`: iş kuralı trigger'ları
+- `V4__tournament_name_unique.sql`: turnuva adı tekil, büyük-küçük harf farkı gözetilmez (`ux_tournaments_name`, `lower(name)` üzerinde)
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -55,6 +56,8 @@ Migration'lar:
   - `SL002`: İstatistik satırındaki takım o maçta oynamıyor.
   - `SL003`: Oyuncu maç tarihinde o takımın kadrosunda değil ya da maçın tarihi yok.
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
+- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar: `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
+- **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
 - Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql`. Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
@@ -102,13 +105,13 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
 
 ## Mevcut durum ve yol haritası
 Güncel durum:
-- Şema V1–V3 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
+- Şema V1–V4 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
-  - Takım ve saha adları tekildir.
+  - Takım, saha ve turnuva adları tekildir (turnuvada büyük-küçük harf farkı gözetilmez).
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: yalnızca `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu` ve `/takim-ekle` var; hepsi ortak layout'u kullanır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}`, `/{id}/duzenle`, `/{id}/sil`) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -130,7 +133,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır** (7 ve 8. adımlar 6'dan önce yapılır).
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7 ve 8 tamamlandı; kalan sıra: 9 → 10 → 6 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -138,9 +141,12 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
 - [x] 8. Ortak tasarım temeli: layout fragment'ları (head, navbar, içerik, footer), `static/css/app.css` (ana ve vurgu rengi CSS değişkenleri), ortak tablo, form ve flash mesaj bileşenleri, Türkçe 404/500 sayfaları. Navbar'da henüz olmayan sayfalar "yakında" rozetiyle pasif görünür.
   - Renkler `--sl-ana: #14213d`, `--sl-vurgu: #fca311`. Lider ve küme düşme (son sıra, en az 3 takım) vurgusu yalnızca maç oynanmışsa yapılır.
   - `/takim-ekle` sonrası flash başarı mesajı. 67/67 test geçti (58 eski + `TasarimTest` 6 + `HataSayfasiTest` 3).
-- [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
-- [ ] 9. Turnuva oluşturma ve listeleme: `TournamentService`, form ve doğrulama (tarih aralığı, spor türü). Ekranlar: `/turnuvalar`, `/turnuva-ekle`.
+- [x] 9. Turnuvalar: `TournamentService`, liste (`/turnuvalar`, sayılar tek native SQL sorgusuyla), oluşturma (`/turnuvalar/yeni`), detay (`/turnuvalar/{id}`), düzenleme ve silme. Doğrulama formda (Bean Validation) ve DB'de; kısıt hataları Türkçe mesajla gösterilir.
+  - Liste sorgusu: `TournamentRepository.turnuvaListesi(bugun)`, LEFT JOIN + `COUNT(DISTINCT …) FILTER` + GROUP BY. Durum (YAKLASAN / DEVAM_EDIYOR / TAMAMLANDI) SQL'de verilen güne göre hesaplanır.
+  - Formda tarihler zorunludur; DB sütunları NULL olabilir. Düzenlemede tarih aralığı, iptal edilmemiş bir maçı dışarıda bırakacak şekilde daraltılamaz.
+  - 99/99 test geçti (67 eski + `TurnuvaListesiTest` 6 + `TournamentServiceTest` 12 + `TurnuvaSayfaTest` 14).
 - [ ] 10. Turnuvaya başvuru ve kayıt: takım başvurusu ve onay/red (`RegistrationService`). Aynı takım ikinci kez başvuramaz (`uq_tournament_teams`). Turnuva detay ekranında başvuru listesi gösterilir.
+- [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
 - [ ] 11. Fikstür ve planlama ekranı: "Fikstür oluştur" butonu (6. adım), maça saha, tarih ve saat atama formu, durum değiştirme. `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
 - [ ] 12. Maç sonucu girişi: `MatchResultService`.
   - Sonuç yalnızca PLANLANDI maça girilir; girilince maç OYNANDI olur. OYNANDI maçta skor düzeltilebilir.
@@ -158,6 +164,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
 - [ ] 19. Ekstra: oyuncu sayfasında performans puanı sparkline'ı (inline SVG). Veri maç tarihine göre sıralı, native SQL ile gelir.
 - [ ] 20. Giriş ve roller: Spring Security, `users` tablosu ve BCrypt.
   - ADMIN tüm yönetimi yapar; REFEREE yalnızca sonuç ve istatistik girer; giriş yapmamış kullanıcı yalnızca okur.
+  - Turnuva oluşturma, düzenleme ve silme yalnızca ADMIN içindir (9. adımda bu ekranlar herkese açık bırakıldı).
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
 - [ ] 21. README ve rapor.
   - README: kurulum, `DB_PASSWORD`, profiller ve testler.
