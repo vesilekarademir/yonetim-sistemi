@@ -10,7 +10,7 @@ import java.util.Set;
 /**
  * Veritabanı trigger ve kısıt hatalarını Türkçe iş kuralı mesajına çevirir.
  *
- * Trigger hata kodları V3, V5, V6 ve V7 migrationlarındaki RAISE ... USING ERRCODE değerleridir.
+ * Trigger hata kodları V3, V5, V6, V7 ve V8 migrationlarındaki RAISE ... USING ERRCODE değerleridir.
  * Kısıt ihlallerinde (23505 tekillik, 23514 CHECK, 23503 yabancı anahtar) mesaj kısıtın adına göre seçilir.
  * PostgreSQL sürücüsü runtime scope'ta olduğu için yalnızca java.sql.SQLException ve
  * Hibernate'in ConstraintViolationException'ı kullanılır.
@@ -30,6 +30,8 @@ public class DbErrorTranslator {
     static final String SL005_MESAJ = "Bu başvuru durumu değişikliği yapılamaz.";
     static final String SL006_MESAJ = "Takımlardan biri bu turda zaten başka bir maça çıkıyor.";
     static final String SL007_MESAJ = "Seçilen saha bu turnuvanın spor türüne uygun değil.";
+    static final String SL008_MESAJ = "Basketbol maçı berabere bitemez.";
+    static final String SL009_MESAJ = "Voleybolda skor set sayısıdır; geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleridir.";
     static final String ZATEN_BASVURMUS_MESAJ = "Bu takım bu turnuvaya zaten başvurmuş.";
     static final String BASVURU_KARAR_MESAJ =
             "Başvuru kaydı tutarsız: bekleyen başvuruda karar bilgisi, onaylı başvuruda gerekçe olamaz.";
@@ -65,6 +67,8 @@ public class DbErrorTranslator {
                     case "SL005": return Optional.of(new BusinessRuleException(SL005_MESAJ, error));
                     case "SL006": return Optional.of(new BusinessRuleException(SL006_MESAJ, error));
                     case "SL007": return Optional.of(new BusinessRuleException(SL007_MESAJ, error));
+                    case "SL008": return Optional.of(new BusinessRuleException(SL008_MESAJ, error));
+                    case "SL009": return Optional.of(new BusinessRuleException(SL009_MESAJ, error));
                     default:
                         if (KISIT_IHLALI.contains(state)) {
                             Optional<String> mesaj = kisitMesaji(constraintName, String.valueOf(sql.getMessage()));

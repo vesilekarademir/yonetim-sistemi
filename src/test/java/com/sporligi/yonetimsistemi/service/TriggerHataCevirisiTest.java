@@ -143,6 +143,46 @@ class TriggerHataCevirisiTest extends VeritabaniTestiTemel {
         taslakEkle(LIG, 50, C, D);
     }
 
+    /** Verilen spor türünde, A ve B'nin onaylı olduğu turnuvada GUN tarihli PLANLANDI maç. */
+    private long sporMaci(String spor) {
+        long t = jdbc.queryForObject("""
+                INSERT INTO tournaments (name, sport_type, start_date, end_date)
+                VALUES (?, ?, '2027-01-01', '2027-01-31') RETURNING id""", Long.class, "T-" + spor, spor);
+        jdbc.update("INSERT INTO tournament_teams (tournament_id, team_id, status) VALUES (?, 1, 'ONAYLANDI'), (?, 2, 'ONAYLANDI')", t, t);
+        return planliMacEkleSql(t, A, B, SAHA1, GUN, SAAT14);
+    }
+
+    private int sonucEkle(long mac, int ev, int dep) {
+        return jdbc.update("INSERT INTO match_results (match_id, home_score, away_score) VALUES (?, ?, ?)", mac, ev, dep);
+    }
+
+    @Test
+    @DisplayName("SL008: basketbolda beraberlik (INSERT ve UPDATE); futbolda beraberlik serbest")
+    void sl008() {
+        long basket = sporMaci("BASKETBOL");
+        assertThat(cevir(() -> sonucEkle(basket, 70, 70)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL008_MESAJ));
+        sonucEkle(basket, 71, 70);
+        assertThat(cevir(() -> jdbc.update("UPDATE match_results SET away_score = 71 WHERE match_id = ?", basket)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL008_MESAJ));
+
+        long futbol = planliMacEkleSql(LIG, C, D, SAHA1, GUN, SAAT16);
+        assertThat(sonucEkle(futbol, 1, 1)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("SL009: voleybolda geçersiz set skoru (INSERT ve UPDATE)")
+    void sl009() {
+        long voley = sporMaci("VOLEYBOL");
+        for (int[] skor : new int[][]{{3, 3}, {2, 1}, {4, 0}, {0, 0}}) {
+            assertThat(cevir(() -> sonucEkle(voley, skor[0], skor[1])))
+                    .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL009_MESAJ));
+        }
+        sonucEkle(voley, 2, 3);
+        assertThat(cevir(() -> jdbc.update("UPDATE match_results SET home_score = 3 WHERE match_id = ?", voley)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL009_MESAJ));
+    }
+
     @Test
     @DisplayName("Tanınmayan DB hatası çevrilmez (ör. ck_matches_teams_differ)")
     void taninmayanHata() {

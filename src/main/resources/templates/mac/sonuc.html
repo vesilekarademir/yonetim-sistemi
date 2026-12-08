@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- Sonuç girişi (PLANLANDI) / düzeltmesi (OYNANDI). Kurallar MatchResultService'te; hata formun üstünde, değerler korunur. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
+<head>
+    <title th:text="${duzeltme} ? 'Sonucu Düzelt · Amatör Spor Ligi' : 'Sonuç Gir · Amatör Spor Ligi'">Sonuç · Amatör Spor Ligi</title>
+</head>
+<body>
+<main th:with="etiket=${turnuva.sportType == 'VOLEYBOL'} ? 'Set' : 'Skor'">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="sl-sayfa-baslik">
+                <h1 th:text="${duzeltme} ? 'Sonucu Düzelt' : 'Sonuç Gir'">Sonuç Gir</h1>
+                <p>
+                    <a class="sl-baslik-link" th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}"
+                       th:text="${turnuva.name}">Turnuva</a> · <th:block th:text="|Tur ${mac.roundNo}|">Tur 1</th:block>
+                    <th:block th:if="${mac.matchDate != null}"
+                              th:text="| · ${#temporals.format(mac.matchDate, 'dd.MM.yyyy')}|"></th:block>
+                </p>
+            </div>
+
+            <div class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <div class="sl-tur-mac sl-planla-mac">
+                        <span class="sl-takim-ev" th:text="${mac.homeTeam}">Ev</span>
+                        <span class="sl-skor">vs</span>
+                        <span class="sl-takim-dep" th:text="${mac.awayTeam}">Deplasman</span>
+                    </div>
+                </div>
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Basketbol maçı berabere bitemez.</div>
+                    </div>
+
+                    <form method="post" th:action="@{/mac/{id}/sonuc(id=${mac.id})}" class="sl-form" novalidate>
+                        <div class="row g-3">
+                            <div class="col-sm-6">
+                                <label for="ev" class="form-label" th:text="|${mac.homeTeam} · ${etiket}|">Ev · Skor</label>
+                                <input type="number" id="ev" name="ev" class="form-control" min="0"
+                                       th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${ev}" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="dep" class="form-label" th:text="|${mac.awayTeam} · ${etiket}|">Deplasman · Skor</label>
+                                <input type="number" id="dep" name="dep" class="form-control" min="0"
+                                       th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${dep}" required>
+                            </div>
+                        </div>
+                        <div class="form-text mt-2" th:switch="${turnuva.sportType}">
+                            <th:block th:case="'BASKETBOL'">Basketbolda beraberlik yoktur.</th:block>
+                            <th:block th:case="'VOLEYBOL'">Kazanılan set sayısı: geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleri.</th:block>
+                            <th:block th:case="*">Beraberlik girilebilir.</th:block>
+                        </div>
+
+                        <div class="sl-form-butonlar">
+                            <a th:href="@{/mac/{id}(id=${mac.id})}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Vazgeç
+                            </a>
+                            <button type="submit" class="btn btn-sl-ana px-4">
+                                <i class="bi bi-check-lg"></i> <th:block th:text="${duzeltme} ? 'Düzeltmeyi kaydet' : 'Sonucu kaydet'">Kaydet</th:block>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="sl-kart-alt sl-aciklama" th:unless="${duzeltme}">
+                    Sonuç kaydedilince maç "Oynandı" olur ve puan tablosuna yansır.
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

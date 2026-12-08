@@ -898,3 +898,26 @@ body.sl-body {
     grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     gap: 0.5rem;
 }
+
+/* Fikstürde skor / "vs" maç detayına bağlantıdır */
+.sl-skor-link {
+    text-decoration: none;
+    border-radius: 0.35rem;
+}
+
+.sl-skor-link:hover,
+.sl-skor-link:focus-visible {
+    background: var(--sl-cizgi);
+    color: var(--sl-ana);
+}
+
+/* Maç detayındaki büyük skor satırı */
+.sl-skorbord .sl-takim-ev,
+.sl-skorbord .sl-takim-dep {
+    font-size: 1.2rem;
+}
+
+.sl-skorbord .sl-skor {
+    font-size: 1.75rem;
+    min-width: 5rem;
+}

@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5) ve 11 (V6 aynı tur SL006, V7 saha-spor SL007) kısıt ve trigger testleri.
+-- Adım 3, 10 (V5), 11 (V6 aynı tur SL006, V7 saha-spor SL007) ve 12a (V8 sonuç kuralları SL008, SL009) kısıt ve trigger testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -143,6 +143,20 @@ SELECT pg_temp.t(66,'Saha-spor V7','Sahasız TASLAK maç kontrol dışı',      
 SELECT pg_temp.t(67,'Saha-spor V7','IPTAL maçta uygunsuz saha kontrol dışı',              'OK',    pg_temp.m(9067,9005,9003,9004,9001,'2026-12-21','15:00','IPTAL'));
 SELECT pg_temp.t(68,'Saha-spor V7','IPTAL → PLANLANDI uygunsuz sahayla',                  'SL007', 'UPDATE matches SET status = ''PLANLANDI'' WHERE id = 9067');
 SELECT pg_temp.t(69,'Saha-spor V7','Geçersiz spor türü TENIS',                            'ck_venue_sports_sport_type', 'INSERT INTO venue_sports VALUES (9001, ''TENIS'')');
+
+-- ---------------- Maç sonucu kuralları (V8: SL008, SL009) ----------------
+-- 9064: T5 basketbol, A–B. 9006: T1 futbol, C–D. Trigger yalnızca turnuvanın spor türüne bakar.
+SELECT pg_temp.t(70,'Sonuç V8','Basketbol berabere 80-80',                               'SL008', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9064, 80, 80)');
+SELECT pg_temp.t(71,'Sonuç V8','Basketbol 81-80',                                        'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9064, 81, 80)');
+SELECT pg_temp.t(72,'Sonuç V8','UPDATE: basketbol skoru 81-81 yapılır',                  'SL008', 'UPDATE match_results SET away_score = 81 WHERE match_id = 9064');
+SELECT pg_temp.t(73,'Sonuç V8','Futbol beraberlik 1-1 serbest',                          'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9006, 1, 1)');
+SELECT pg_temp.t(74,'Sonuç V8','Futbol negatif skor',                                    'ck_match_results_scores', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9005, -1, 0)');
+SELECT pg_temp.t(75,'Sonuç V8','T6 voleybol turnuvası ve TASLAK maç (hazırlık)',         'OK',    'INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES (9006, ''T6 Test Turnuvası'', ''VOLEYBOL'', ''2026-12-01'', ''2026-12-31''); ' || pg_temp.m(9075,9006,9001,9002,NULL,NULL,NULL,'TASLAK'));
+SELECT pg_temp.t(76,'Sonuç V8','Voleybol 3-3',                                           'SL009', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 3, 3)');
+SELECT pg_temp.t(77,'Sonuç V8','Voleybol 2-1 (kazanan 3 set almamış)',                   'SL009', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 2, 1)');
+SELECT pg_temp.t(78,'Sonuç V8','Voleybol 4-0',                                           'SL009', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 4, 0)');
+SELECT pg_temp.t(79,'Sonuç V8','Voleybol 2-3',                                           'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 2, 3)');
+SELECT pg_temp.t(80,'Sonuç V8','UPDATE: voleybol skoru 3-3 yapılır',                     'SL009', 'UPDATE match_results SET home_score = 3 WHERE match_id = 9075');
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,
        CASE WHEN gercek = beklenen OR gercek LIKE beklenen || ' %' OR gercek LIKE '% ' || beklenen

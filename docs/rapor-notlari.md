@@ -323,3 +323,30 @@ SELECT tur.round_no AS "roundNo",                         -- (1)
 - Mevcut testlerde değişiklik: test yardımcıları her maçı yeni bir tura yazıyor (SL006'ya istemeden takılmasın); test sahaları her spora uygun.
 - psql: 69/69 (53 eski + SL006 9 senaryo + SL007 7 senaryo). `m()` yardımcısında varsayılan tur artık maç id'si.
 - Tarayıcı (dev seed, mobil ve masaüstü): voleybolda üç takım onaylanıp çift devre fikstür üretildi; otomatik planlama (Cmt/Paz, 14:00/16:00, Kapalı Spor Salonu) 06–07, 13–14, 20–21 Mart 2027 önizledi ve kaydetti. Futbolun 7. turu 19.12.2026'ya elle planlandı (27/27). Dolu slot denemesinde "Saha bu tarih ve saatte dolu.", 12.12'ye alma denemesinde SL001 mesajı ve o günün maçları göründü; Kapalı Spor Salonu futbol formunda listelenmedi.
+
+## Şema: 8 yerine 11 tablo
+Proje tanımı "yaklaşık 8 tablo" öneriyor (`users`, `teams`, `players`, `team_players`, `tournaments`, `matches`, `match_results`, `venues`). Şemada bunlara ek üç tablo var; üçü de bir N:N ilişkiyi ya da çok değerli bir özelliği taşır ve 8 tabloya sığdırılamaz (ayrıntılar: Adım 3a, Adım 10, Adım 11).
+- **`tournament_teams` (takım × turnuva):** Bir takım birden çok turnuvaya, bir turnuvaya birden çok takım katılır (N:N). Başvurunun durumu (BEKLEMEDE/ONAYLANDI/REDDEDILDI), karar zamanı ve ret gerekçesi ne takıma ne turnuvaya aittir; ilişkinin kendi özellikleridir. `uq_tournament_teams` aynı başvurunun iki kez yapılmasını engeller.
+- **`player_match_stats` (oyuncu × maç):** Bir oyuncu birçok maçta oynar, bir maçta birçok oyuncu oynar (N:N). Gol/sayı, asist ve performans puanı bu ilişkiye aittir. `match_results` yalnızca takım skorunu tuttuğu için gol kralı sıralaması ve form grafiği (sparkline) ancak bu tabloyla mümkündür.
+- **`venue_sports` (saha × spor türü):** Bir saha birden çok spora uygun olabilir (Kapalı Spor Salonu: basketbol + voleybol). Bu çok değerli bir özelliktir; `venues` tablosunda virgüllü bir sütun 1NF'i bozardı. Ayrı tablo, saha-spor uyumunun trigger'la (SL007) ve JOIN ile sorgulanmasını sağlar.
+- **Tablosu olmayanlar: tur ve bay.** Tur, `matches.round_no` sütunudur; turun tarihleri ve maç sayısı maçlardan GROUP BY ile türetilir. Bay geçen takım, turun maçlarında yer almayan onaylı takımdır (`bayGecenler`: CROSS JOIN + NOT EXISTS). Türetilebilen veriyi ayrıca saklamak tutarsızlık riski doğururdu (maç silinince bay kaydı yanlış kalır).
+
+## Adım 12a: Maç sonucu girişi (V8: SL008, SL009)
+16. adım (oyuncu istatistiği girişi) bu adımla birleştirildi; 12a takım skoru, 12b oyuncu istatistikleridir.
+
+**Kurallar ve yerleri** (ölçüt: bugünün tarihine veya iş akışına bağlı kural serviste; verinin her zaman sağlaması gereken kural DB'de de):
+- Sonuç yalnızca PLANLANDI maça girilir; giriş `match_results` INSERT'i ve maçın OYNANDI yapılmasıyla tek transaction'dır (`MatchService.durumDegistir`, 5. adımın geçiş tablosu). Düzeltme yalnızca OYNANDI maçta yapılır. Bunlar serviste.
+- Tarihi gelmemiş maça sonuç girilmez: bugüne bağlı olduğu için yalnızca serviste. "Bugün" bir `Clock` bean'inden okunur; testler `@Primary` sabit saatle 10.01.2027'yi "bugün" yapar, böylece "bugün kabul / yarın red" sınırı tarih değişse de aynı sonucu verir.
+- **V8 `trg_match_results_rules`:** Basketbolda beraberlik yok (SL008); voleybolda skor set sayısıdır ve yalnızca 3-0, 3-1, 3-2 ve tersleri geçerlidir (SL009). Kural başka tablodaki `sport_type`'a bağlı olduğu için CHECK ile yazılamaz. Maçı olan turnuvanın spor türü değiştirilemediğinden yalnızca `match_results` yazımlarını denetlemek yeterli. V6'daki gibi migration önce mevcut veriyi denetler; dev seed'deki 24 sonuç kurala uyduğu için V8 sorunsuz uygulandı. Kural serviste de var; trigger servisi atlayan yazımlara karşı güvencedir.
+- Futbolda yalnızca negatif skor yasak; V1'deki `ck_match_results_scores` bunu zaten sağlıyor.
+- **Eşzamanlılık:** Servis maç satırını `SELECT … FOR UPDATE` ile kilitler (`MatchRepository.kilitliBul`). Aynı maça aynı anda iki giriş yapılırsa ikincisi bekler, kilidi aldığında maçı OYNANDI görür ve "Sonuç yalnızca planlanmış maça girilebilir." mesajını alır; `uq_match_results_match` hatasına hiç düşülmez. 12b'deki istatistik düzeltmesi de aynı kilidi kullanacak.
+
+**Ekranlar:**
+- `/mac/{id}`: takımlar, skor, turnuva, tur, saha, tarih/saat, durum. Fikstür sayfasında her maçın skoru (ya da "vs") bu sayfaya bağlantıdır. Tarihi gelmemiş planlı maçta "Sonuç gir" düğmesi pasiftir ve nedeni yazılır.
+- `/mac/{id}/sonuc` (GET/POST): PLANLANDI maçta "Sonuç Gir", OYNANDI maçta mevcut skorla dolu "Sonucu Düzelt". Voleybolda etiket "Set", diğerlerinde "Skor". Kural hatası formun üstünde gösterilir, girilen değerler korunur. Adres doğrudan açılsa ya da POST elle gönderilse de servis reddeder.
+- Kendi kalesine gol kapsam dışıdır (12b'de oyuncu gol toplamı takım skoruna eşit olacağı için kendi kalesine gol bu modelde gösterilemez; bilinçli bir sınırlamadır).
+
+**Test sonuçları:**
+- JUnit: 291/291 geçti (258 eski + 33 yeni). `MatchResultServiceTest` 22: bugün ve geçmiş tarih kabul, gelecek tarih red, TASLAK/IPTAL/OYNANDI red, negatif/eksik skor, basketbol beraberlik (giriş ve düzeltme), voleybol 12 skor (6 geçerli, 6 geçersiz), düzeltmede puan tablosunun iki kez değişmesi (3 → 1 → 0 puan), eşzamanlı iki giriş (biri kaydedilir, diğeri Türkçe hata). `TriggerHataCevirisiTest` +2: SL008 ve SL009, servis atlanarak INSERT ve UPDATE ile. `MacSayfaTest` 9 (MockMvc): detay, pasif düğme, gelecek maç formu ve POST'u, giriş, hata ve değer koruma, voleybol etiketi, düzeltme, fikstür bağlantısı, 404.
+- psql: 80/80 (69 eski + V8 11 senaryo: basketbol beraberlik INSERT/UPDATE, futbol beraberlik serbest, negatif skor, voleybol 3-3, 2-1, 4-0, 2-3 ve UPDATE).
+- Tarayıcı (dev seed, 8082): 12.12.2026 tarihli Ege Kaplanları – Anadolu FK maçında düğme pasif; adres ve POST doğrudan denenince "Maçın tarihi (12.12.2026) henüz gelmedi" mesajı. Anadolu FK 2-0 Toros Gençlik maçı 0-2'ye düzeltildi: Anadolu FK 13 → 10, Toros Gençlik 4 → 7 puan (7. sıradan 5.'ye). Ardından skor 2-0'a geri alındı ve tablo eski hâline döndü.

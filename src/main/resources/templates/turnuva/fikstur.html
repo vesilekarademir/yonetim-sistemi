@@ -138,8 +138,8 @@
                         <li class="sl-tur-mac" th:each="m : ${tur.maclar}" th:id="|mac-${m.id}|"
                             th:classappend="${m.status == 'IPTAL'} ? 'sl-tur-mac-iptal'">
                             <span class="sl-takim-ev" th:text="${m.homeTeam}">Ev</span>
-                            <span class="sl-skor"
-                                  th:text="${m.homeScore != null} ? |${m.homeScore} - ${m.awayScore}| : 'vs'">vs</span>
+                            <a class="sl-skor sl-skor-link" th:href="@{/mac/{id}(id=${m.id})}" title="Maç detayı"
+                               th:text="${m.homeScore != null} ? |${m.homeScore} - ${m.awayScore}| : 'vs'">vs</a>
                             <span class="sl-takim-dep" th:text="${m.awayTeam}">Deplasman</span>
                             <span class="sl-mac-bilgi">
                                 <span th:replace="~{fragments/bilesenler :: macRozeti(${m.status})}"></span>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Maç detayı: takımlar, skor, turnuva, tur, saha, tarih/saat, durum; sonuç girişi/düzeltmesi bağlantısı. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
+<head>
+    <title th:text="|${mac.homeTeam} – ${mac.awayTeam} · Amatör Spor Ligi|">Maç · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sl-yol">
+            <li class="breadcrumb-item"><a th:href="@{/turnuvalar/{id}(id=${turnuva.id})}" th:text="${turnuva.name}">Turnuva</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}"
+                                           th:text="|Fikstür · Tur ${mac.roundNo}|">Fikstür</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Maç</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span th:replace="~{fragments/bilesenler :: sporRozeti(${turnuva.sportType})}"></span>
+                        <span th:replace="~{fragments/bilesenler :: macRozeti(${mac.status})}"></span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:if="${mac.status == 'OYNANDI'}" th:href="@{/mac/{id}/sonuc(id=${mac.id})}"
+                           class="btn btn-outline-secondary">
+                            <i class="bi bi-pencil"></i> Sonucu düzelt
+                        </a>
+                        <a th:if="${mac.status == 'PLANLANDI' and sonucEngeli == null}" th:href="@{/mac/{id}/sonuc(id=${mac.id})}"
+                           class="btn btn-sl-ana">
+                            <i class="bi bi-clipboard-check"></i> Sonuç gir
+                        </a>
+                        <button th:if="${mac.status == 'PLANLANDI' and sonucEngeli != null}" type="button"
+                                class="btn btn-sl-ana" disabled th:title="${sonucEngeli}">
+                            <i class="bi bi-clipboard-check"></i> Sonuç gir
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sl-kart-govde">
+                    <div class="sl-tur-mac sl-planla-mac sl-skorbord">
+                        <span class="sl-takim-ev" th:text="${mac.homeTeam}">Ev</span>
+                        <span class="sl-skor" th:text="${mac.homeScore != null} ? |${mac.homeScore} - ${mac.awayScore}| : 'vs'">vs</span>
+                        <span class="sl-takim-dep" th:text="${mac.awayTeam}">Deplasman</span>
+                    </div>
+
+                    <div class="sl-mini-istatistikler sl-mini-izgara mt-3">
+                        <div>
+                            <span class="sl-mini-deger" th:text="${mac.roundNo}">1</span>
+                            <span class="sl-mini-etiket">tur</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${mac.matchDate != null} ? ${#temporals.format(mac.matchDate, 'dd.MM.yyyy')} : '—'">—</span>
+                            <span class="sl-mini-etiket">tarih</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${mac.matchTime != null} ? ${#temporals.format(mac.matchTime, 'HH:mm')} : '—'">—</span>
+                            <span class="sl-mini-etiket">saat</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${mac.venueName != null} ? ${mac.venueName} : '—'">—</span>
+                            <span class="sl-mini-etiket">saha</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sl-kart-alt" th:if="${sonucEngeli != null}">
+                    <i class="bi bi-info-circle"></i> <span th:text="${sonucEngeli}">Maçın tarihi henüz gelmedi.</span>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>
