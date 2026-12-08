@@ -131,3 +131,23 @@ Dıştaki CASE maçın sonucunu (galibiyet, beraberlik, mağlubiyet) belirler; i
 
 **12. `ORDER BY "points" DESC, "goalDifference" DESC, "goalsFor" DESC, t.name COLLATE "tr-TR-x-icu"`.**
 Sıralama sırasıyla puana, averaja ve atılan gole göre büyükten küçüğe yapılır. Hepsi eşitse takım adı Türkçe alfabe kurallarıyla sıralanır. Takma adlar çift tırnak içinde yazıldı, çünkü PostgreSQL tırnaksız adları küçük harfe çevirir. Spring Data da sonucu bu tırnaklı adlar üzerinden Java'daki `PuanSatiri` arayüzüne (`getPoints()` vb.) eşler.
+
+## Adım 8: Ortak tasarım temeli
+
+- **Layout, parametreli bir Thymeleaf fragment'ıyla yapıldı** (`fragments/layout :: sayfa(baslik, icerik, aktif)`):
+  - Layout Dialect bağımlılığı eklenmedi. Her sayfa yalnızca kendi `<title>` ve `<main>` öğesini verir. Navbar, flash kutuları ve footer ayrı fragment'lardır. Hata sayfaları controller modeli olmadan da çalışır.
+  - Fragment adı `footer` olunca seçici aynı adlı `<footer>` elemanını da eşledi ve fragment kendini çağırdı ("inclusion depth exceeded"). Bu yüzden fragment `altBilgi` olarak yeniden adlandırıldı.
+- **Tema, CSS değişkenleriyle tek yerde tanımlandı** (`static/css/app.css`):
+  - Ana renk `--sl-ana` (lacivert), vurgu rengi `--sl-vurgu` (turuncu). Bootstrap'in `--bs-primary` gibi değişkenleri de bunlara bağlandı.
+  - Bileşenler `sl-` önekli sınıflardır: kart, tablo, form, flash ve hata sayfası.
+  - Mobil görünümde tablodaki Fakülte sütunu gizlenir.
+- **Puan tablosu vurguları:**
+  - Lider ve son sıradaki (küme düşme) takımın satırı yalnızca en az bir maç oynanmışsa vurgulanır. Hiç maç yokken sıralama yalnızca alfabetiktir; vurgu yanıltıcı olurdu.
+  - Düşme vurgusu için en az 3 takım gerekir.
+  - Av ve P sütunları öne çıkarıldı. Averaj işaretli (+/−) ve renklidir.
+- **Flash mesajları** `RedirectAttributes.addFlashAttribute("basari" | "hata", …)` ile taşınır ve layout'taki ortak kutuda gösterilir. İlk kullanımı `/takim-ekle` sonrası başarı mesajıdır.
+- **Türkçe 404 ve 500 sayfaları** `templates/error/` altındadır; Spring Boot bunları kendiliğinden kullanır. 500 sayfasında teknik ayrıntı gösterilmez. MockMvc, hata yönlendirmesini (error dispatch) çalıştırmadığı için bu sayfalar gerçek portta (`RANDOM_PORT`) `HttpClient` ile test edildi.
+- **Test sonuçları:**
+  - 67/67 test geçti: 58 eski, `TasarimTest` 6, `HataSayfasiTest` 3.
+  - Dev seed ile `/`, `/turnuva/1..3/puan-durumu` ve `/takim-ekle` 200 döndü; olmayan adres ve olmayan turnuva 404 döndü.
+  - Sayfalar tarayıcıda masaüstü (1280 px) ve mobil (375 px) genişlikte kontrol edildi.

@@ -1,0 +1,455 @@
+/*
+ * Amatör Spor Ligi – ortak tema ve bileşenler.
+ * Kural (CLAUDE.md): Her sayfa ortak layout'u ve buradaki bileşenleri kullanır; sayfaya özel stil yazılmaz.
+ *
+ * Renkler iki CSS değişkeninden türetilir:
+ *   --sl-ana   : ana renk (lacivert)  – navbar, başlıklar, tablo başlığı, birincil buton
+ *   --sl-vurgu : vurgu rengi (kehribar) – aktif menü, puan kolonu, lider işareti, odak çerçevesi
+ */
+
+:root {
+    --sl-ana: #14213d;
+    --sl-vurgu: #fca311;
+
+    --sl-ana-acik: #24396a;
+    --sl-ana-soluk: rgba(20, 33, 61, 0.06);
+    --sl-vurgu-soluk: #fff4dc;
+    --sl-zemin: #f4f6fa;
+    --sl-yuzey: #ffffff;
+    --sl-metin: #1b1f2a;
+    --sl-metin-soluk: #6b7385;
+    --sl-cizgi: #e3e7ef;
+    --sl-basari: #198754;
+    --sl-basari-soluk: #e8f5ee;
+    --sl-tehlike: #c0392b;
+    --sl-tehlike-soluk: #fdecea;
+    --sl-radius: 0.75rem;
+    --sl-golge: 0 1px 2px rgba(20, 33, 61, 0.06), 0 4px 16px rgba(20, 33, 61, 0.06);
+
+    /* Bootstrap'in ana rengi de temaya uysun (bağlantılar, .text-primary vb.) */
+    --bs-primary: var(--sl-ana);
+    --bs-primary-rgb: 20, 33, 61;
+    --bs-link-color: var(--sl-ana-acik);
+    --bs-link-hover-color: var(--sl-ana);
+    --bs-body-color: var(--sl-metin);
+    --bs-body-bg: var(--sl-zemin);
+}
+
+/* ------------------------------------------------------------------ sayfa iskeleti */
+
+body.sl-body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--sl-zemin);
+}
+
+.sl-icerik {
+    flex: 1 0 auto;
+}
+
+/* ------------------------------------------------------------------ navbar */
+
+.sl-navbar {
+    background: var(--sl-ana);
+    border-bottom: 3px solid var(--sl-vurgu);
+}
+
+.sl-navbar .navbar-brand {
+    color: #fff;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.sl-navbar .navbar-brand .bi {
+    color: var(--sl-vurgu);
+}
+
+.sl-navbar .nav-link {
+    color: rgba(255, 255, 255, 0.82);
+    border-radius: 0.5rem;
+    padding: 0.45rem 0.75rem;
+}
+
+.sl-navbar .nav-link:hover,
+.sl-navbar .nav-link:focus {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.sl-navbar .nav-link.active {
+    color: var(--sl-ana);
+    background: var(--sl-vurgu);
+    font-weight: 600;
+}
+
+.sl-navbar .nav-link.disabled {
+    color: rgba(255, 255, 255, 0.42);
+}
+
+.sl-navbar .navbar-toggler {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.sl-navbar .navbar-toggler-icon {
+    filter: invert(1);
+}
+
+.sl-rozet-yakinda {
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: lowercase;
+    vertical-align: middle;
+    color: var(--sl-ana);
+    background: rgba(252, 163, 17, 0.55);
+}
+
+/* ------------------------------------------------------------------ sayfa başlığı ve kart */
+
+.sl-sayfa-baslik {
+    margin-bottom: 1.25rem;
+}
+
+.sl-sayfa-baslik h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin: 0;
+}
+
+.sl-sayfa-baslik p {
+    color: var(--sl-metin-soluk);
+    margin: 0.25rem 0 0;
+}
+
+.sl-kart {
+    background: var(--sl-yuzey);
+    border: 1px solid var(--sl-cizgi);
+    border-radius: var(--sl-radius);
+    box-shadow: var(--sl-golge);
+    overflow: hidden;
+}
+
+.sl-kart-baslik {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--sl-cizgi);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sl-kart-baslik h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin: 0;
+}
+
+.sl-kart-govde {
+    padding: 1.25rem;
+}
+
+.sl-kart-alt {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--sl-cizgi);
+    font-size: 0.85rem;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-aciklama {
+    font-size: 0.85rem;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-spor-rozeti {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-ana);
+    background: var(--sl-vurgu-soluk);
+    border: 1px solid rgba(252, 163, 17, 0.45);
+}
+
+.sl-bos {
+    padding: 2.5rem 1rem;
+    text-align: center;
+    color: var(--sl-metin-soluk);
+}
+
+/* ------------------------------------------------------------------ tablo */
+
+.sl-tablo {
+    margin: 0;
+    --bs-table-hover-bg: var(--sl-ana-soluk);
+}
+
+.sl-tablo thead th {
+    background: var(--sl-ana);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border: 0;
+    white-space: nowrap;
+}
+
+.sl-tablo td,
+.sl-tablo th {
+    padding: 0.7rem 0.6rem;
+    vertical-align: middle;
+}
+
+.sl-tablo .sl-sayi {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.sl-tablo .sl-metin {
+    text-align: left;
+}
+
+.sl-tablo .sl-alt-metin {
+    color: var(--sl-metin-soluk);
+    font-size: 0.85rem;
+}
+
+/* Puan tablosu: sıra, Av, P ve bölge renkleri */
+
+.sl-sira {
+    width: 3rem;
+    text-align: center;
+    font-weight: 700;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-kolon-av {
+    font-weight: 700;
+}
+
+.sl-av-arti {
+    color: var(--sl-basari);
+}
+
+.sl-av-eksi {
+    color: var(--sl-tehlike);
+}
+
+.sl-tablo thead th.sl-kolon-puan {
+    background: var(--sl-vurgu);
+    color: var(--sl-ana);
+}
+
+.sl-tablo td.sl-kolon-puan {
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--sl-ana);
+    background: var(--sl-vurgu-soluk);
+}
+
+.sl-tablo tr.sl-lider > td {
+    background: var(--sl-vurgu-soluk);
+}
+
+.sl-tablo tr.sl-lider > td:first-child {
+    box-shadow: inset 4px 0 0 var(--sl-vurgu);
+    color: var(--sl-ana);
+}
+
+.sl-tablo tr.sl-dusme > td {
+    background: var(--sl-tehlike-soluk);
+}
+
+.sl-tablo tr.sl-dusme > td:first-child {
+    box-shadow: inset 4px 0 0 var(--sl-tehlike);
+    color: var(--sl-tehlike);
+}
+
+.sl-rozet-lider {
+    background: var(--sl-vurgu);
+    color: var(--sl-ana);
+    font-size: 0.65rem;
+    vertical-align: middle;
+}
+
+/* Lejant: renklerin anlamı */
+.sl-lejant {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.sl-lejant-kutu {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 0.2rem;
+    margin-right: 0.35rem;
+    vertical-align: -0.05rem;
+}
+
+.sl-lejant-kutu.sl-isaret-lider {
+    background: var(--sl-vurgu);
+}
+
+.sl-lejant-kutu.sl-isaret-dusme {
+    background: var(--sl-tehlike);
+}
+
+/* ------------------------------------------------------------------ form */
+
+.sl-form .form-label {
+    font-weight: 600;
+    color: var(--sl-ana);
+    font-size: 0.9rem;
+}
+
+.sl-form .form-control,
+.sl-form .form-select,
+.sl-secim {
+    border-color: var(--sl-cizgi);
+    border-radius: 0.5rem;
+}
+
+.sl-form .form-control:focus,
+.sl-form .form-select:focus,
+.sl-secim:focus {
+    border-color: var(--sl-vurgu);
+    box-shadow: 0 0 0 0.2rem rgba(252, 163, 17, 0.25);
+}
+
+.sl-form-butonlar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: space-between;
+    margin-top: 1.5rem;
+}
+
+/* ------------------------------------------------------------------ butonlar */
+
+.btn-primary,
+.btn-sl-ana {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--sl-ana);
+    --bs-btn-border-color: var(--sl-ana);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--sl-ana-acik);
+    --bs-btn-hover-border-color: var(--sl-ana-acik);
+    --bs-btn-active-bg: var(--sl-ana-acik);
+    --bs-btn-active-border-color: var(--sl-ana-acik);
+    --bs-btn-focus-shadow-rgb: 20, 33, 61;
+}
+
+.btn-sl-vurgu {
+    --bs-btn-color: var(--sl-ana);
+    --bs-btn-bg: var(--sl-vurgu);
+    --bs-btn-border-color: var(--sl-vurgu);
+    --bs-btn-hover-color: var(--sl-ana);
+    --bs-btn-hover-bg: #ffb534;
+    --bs-btn-hover-border-color: #ffb534;
+    --bs-btn-active-bg: #e8930c;
+    --bs-btn-active-border-color: #e8930c;
+    --bs-btn-focus-shadow-rgb: 252, 163, 17;
+    font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ flash mesajları */
+
+.sl-flash {
+    border: 0;
+    border-left: 4px solid;
+    border-radius: 0.5rem;
+    box-shadow: var(--sl-golge);
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+}
+
+.sl-flash .bi {
+    font-size: 1.1rem;
+    line-height: 1.4;
+}
+
+.sl-flash-basari {
+    background: var(--sl-basari-soluk);
+    border-left-color: var(--sl-basari);
+    color: #0f5132;
+}
+
+.sl-flash-hata {
+    background: var(--sl-tehlike-soluk);
+    border-left-color: var(--sl-tehlike);
+    color: #842029;
+}
+
+/* ------------------------------------------------------------------ hata sayfaları */
+
+.sl-hata {
+    max-width: 34rem;
+    margin: 3rem auto;
+    text-align: center;
+}
+
+.sl-hata-kod {
+    font-size: 4.5rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--sl-vurgu);
+}
+
+.sl-hata h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin: 0.75rem 0 0.5rem;
+}
+
+.sl-hata p {
+    color: var(--sl-metin-soluk);
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.sl-footer {
+    flex-shrink: 0;
+    margin-top: 2rem;
+    padding: 1rem 0;
+    background: var(--sl-yuzey);
+    border-top: 1px solid var(--sl-cizgi);
+    color: var(--sl-metin-soluk);
+    font-size: 0.85rem;
+}
+
+/* ------------------------------------------------------------------ mobil */
+
+@media (max-width: 767.98px) {
+    .sl-sayfa-baslik h1 {
+        font-size: 1.3rem;
+    }
+
+    .sl-kart-baslik {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sl-kart-baslik .sl-secim {
+        width: 100%;
+    }
+
+    .sl-tablo td,
+    .sl-tablo th {
+        padding: 0.55rem 0.4rem;
+        font-size: 0.88rem;
+    }
+
+    .sl-navbar .nav-link {
+        padding: 0.55rem 0.5rem;
+    }
+}

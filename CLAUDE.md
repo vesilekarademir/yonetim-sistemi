@@ -77,6 +77,7 @@ Migration'lar:
 - Trigger'lar hem INSERT hem UPDATE senaryolarıyla, eşzamanlılık dahil test edilir.
 - Testler H2 ile **değil**, gerçek PostgreSQL'de (`spor_ligi_test` veritabanı) çalışır.
 - Arayüz metinleri Türkçe yazılır; Thymeleaf + Bootstrap 5 kullanılır.
+- Yeni her sayfa ortak layout'u (`fragments/layout :: sayfa(~{::title}, ~{::main}, '<menü kodu>')`) ve `app.css` bileşenlerini (`sl-kart`, `sl-tablo`, `sl-form`, flash mesajları) kullanır; sayfaya özel stil yazılmaz. Sayfa eklenince navbar'daki "yakında" öğesi bağlantıya çevrilir.
 - Her değişiklik küçük adımlarla yapılır. Büyük değişikliklerden önce plan sunulur ve her adım için ayrı onay alınır. Veri silen işlemlerden (DROP/TRUNCATE/DELETE) önce ayrıca onay istenir.
 - Şifre veya gizli bilgi hiçbir dosyaya yazılmaz. Veritabanı şifresi `DB_PASSWORD` ortam değişkeninden okunur.
 - Her adımın sonunda `docs/rapor-notlari.md` dosyasına o adımın tasarım kararlarını (gerekçesiyle) ve test sonuçlarını 3-6 madde olarak ekle.
@@ -107,7 +108,7 @@ Güncel durum:
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: yalnızca `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu` ve `/takim-ekle` var. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: yalnızca `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu` ve `/takim-ekle` var; hepsi ortak layout'u kullanır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -129,13 +130,15 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır** (7. adım 6'dan önce yapılır).
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır** (7 ve 8. adımlar 6'dan önce yapılır).
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
   - Kararlar ve sorgunun satır satır açıklaması: `docs/rapor-notlari.md`.
+- [x] 8. Ortak tasarım temeli: layout fragment'ları (head, navbar, içerik, footer), `static/css/app.css` (ana ve vurgu rengi CSS değişkenleri), ortak tablo, form ve flash mesaj bileşenleri, Türkçe 404/500 sayfaları. Navbar'da henüz olmayan sayfalar "yakında" rozetiyle pasif görünür.
+  - Renkler `--sl-ana: #14213d`, `--sl-vurgu: #fca311`. Lider ve küme düşme (son sıra, en az 3 takım) vurgusu yalnızca maç oynanmışsa yapılır.
+  - `/takim-ekle` sonrası flash başarı mesajı. 67/67 test geçti (58 eski + `TasarimTest` 6 + `HataSayfasiTest` 3).
 - [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
-- [ ] 8. Ortak şablon düzeni: navbar/layout fragment'ı. `BusinessRuleException` mesajı ekranda uyarı olarak gösterilir (`@ControllerAdvice` + flash mesaj). Navbar'dan turnuvalara ve puan tablosuna ulaşılır.
 - [ ] 9. Turnuva oluşturma ve listeleme: `TournamentService`, form ve doğrulama (tarih aralığı, spor türü). Ekranlar: `/turnuvalar`, `/turnuva-ekle`.
 - [ ] 10. Turnuvaya başvuru ve kayıt: takım başvurusu ve onay/red (`RegistrationService`). Aynı takım ikinci kez başvuramaz (`uq_tournament_teams`). Turnuva detay ekranında başvuru listesi gösterilir.
 - [ ] 11. Fikstür ve planlama ekranı: "Fikstür oluştur" butonu (6. adım), maça saha, tarih ve saat atama formu, durum değiştirme. `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
@@ -144,6 +147,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Ekran ve test: sonuç girilince puan tablosu değişir.
 - [ ] 13. G/B/M istatistikleri (native SQL, JOIN ve aggregate): takım bazında ev ve deplasman ayrı G/B/M, gol ortalaması ve son 5 maç formu. Ekran: takım detay sayfası.
 - [ ] 14. Takım ve oyuncu yönetimi: takım listeleme/düzenleme, oyuncu ekleme, aktif kadro görüntüleme. `TeamPlayerRepository` eklenir.
+  - Aynı adlı takım eklenince şu an `uq_teams_name` yüzünden 500 sayfası açılıyor; formda "Bu adla bir takım zaten var." mesajı gösterilecek.
 - [ ] 15. Transfer ve kadro güncelleme: `TransferService`.
   - Eski kaydın `left_at` değeri D, yeni kaydın `joined_at` değeri D olur; ikisi tek transaction'da yapılır.
   - Forma numarası çakışması kontrol edilir. Ekran ve testler; eşzamanlı iki transferde `ux_team_players_active_player` korunur.
