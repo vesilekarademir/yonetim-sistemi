@@ -120,7 +120,7 @@ Güncel durum:
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur` ve `/turnuva/{id}/fikstur` ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -142,7 +142,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7 ve 8 tamamlandı; kalan sıra: 9 → 10 → 6 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10 ve 6 tamamlandı; kalan sıra: 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -158,9 +158,13 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - V5: `review_note`, `reviewed_at`, `ck_tournament_teams_review`, `trg_tournament_teams_rules` (SL004/SL005, turnuva kilidi 4243). Seed'e karar zamanları ve bir ret gerekçesi eklendi.
   - Detay sayfası: durum filtresi (sayılar `basvuruOzeti`: VALUES + LEFT JOIN + GROUP BY GROUPING SETS), başvuru ekleme (yalnızca başvurmamış takımlar), Onayla / Reddet (gerekçeli) / Yeniden değerlendir.
   - 129/129 JUnit testi (`RegistrationServiceTest` 21, `BasvuruSayfaTest` 9) ve 53/53 psql kısıt testi geçti.
-- [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
-  - Üretim, transaction'ın başında `pg_advisory_xact_lock(4243, turnuvaId)` alır; onaylı takımlar bu kilitten sonra okunur. Böylece eşzamanlı bir onay/ret fikstüre yarım yansımaz.
-- [ ] 11. Fikstür ve planlama ekranı: "Fikstür oluştur" butonu (6. adım), maça saha, tarih ve saat atama formu, durum değiştirme. `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
+- [x] 6. Otomatik round-robin fikstür: `RoundRobin` (circle/Berger, saf Java) + `FixtureService` + turnuva detayında "Fikstür" bölümü + `/turnuva/{id}/fikstur` (navbar'da Fikstür → `/fikstur`, varsayılan turnuva). Migration yok.
+  - ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek veya çift devre (2. yarı ev/deplasman ters). Tek devrede ev/deplasman farkı ≤ 1. Varsayılan sıra Türkçe alfabe; isteğe bağlı karıştırma seed ile (testte sabit seed).
+  - Bay tablosu yok: `MatchRepository.bayGecenler` (turlar CROSS JOIN onaylı takımlar + NOT EXISTS maç; iptal maç bay sayılmaz).
+  - Üretim önce `pg_advisory_xact_lock(4243, turnuvaId)` alır; maç sayısı ve onaylı takımlar bu kilitten sonra okunur. Maç varsa yalnızca "yeniden oluştur" ile ve PLANLANDI/OYNANDI maç yoksa devam edilir; TASLAK ve IPTAL maçların hepsi silinir. Formda başvuruların kapanacağına dair zorunlu onay kutusu var.
+  - 207/207 JUnit testi (`RoundRobinTest` 54, `FixtureServiceTest` 14, `FiksturSayfaTest` 10) ve 53/53 psql testi geçti.
+- [ ] 11. Fikstür planlama ekranı: maça saha, tarih ve saat atama formu, durum değiştirme (fikstür üretimi 6. adımda yapıldı; planlama `/turnuva/{id}/fikstur` ekranına eklenir). `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
+  - V6 trigger'ı (SL006): bir takım aynı turnuvada aynı turda (`round_no`) iptal edilmemiş ikinci bir maça çıkamaz. 6. adımda bu kuralı yalnızca algoritma garanti ediyor; DB kuralı elle takım değiştirme gelince eklenir. Mevcut testlerin tur numaraları gözden geçirilir; `DbErrorTranslator`'a SL006 eklenir.
 - [ ] 12. Maç sonucu girişi: `MatchResultService`.
   - Sonuç yalnızca PLANLANDI maça girilir; girilince maç OYNANDI olur. OYNANDI maçta skor düzeltilebilir.
   - Ekran ve test: sonuç girilince puan tablosu değişir.
@@ -179,6 +183,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - ADMIN tüm yönetimi yapar; REFEREE yalnızca sonuç ve istatistik girer; giriş yapmamış kullanıcı yalnızca okur.
   - Turnuva oluşturma, düzenleme ve silme yalnızca ADMIN içindir (9. adımda bu ekranlar herkese açık bırakıldı).
   - Başvuru ekleme, onay, ret ve yeniden değerlendirme (`/turnuvalar/{id}/basvurular/…`) yalnızca ADMIN içindir (10. adımda herkese açık bırakıldı).
+  - Fikstür oluşturma ve yeniden oluşturma (`POST /turnuvalar/{id}/fikstur`) yalnızca ADMIN içindir (6. adımda herkese açık bırakıldı).
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
 - [ ] 21. README ve rapor.
   - README: kurulum, `DB_PASSWORD`, profiller ve testler.

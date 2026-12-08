@@ -213,3 +213,83 @@ Fikstür oluşmuş turnuvada (iptal edilmemiş maç varsa) tablodaki hiçbir ge�
   - JUnit: 129/129 geçti; yeni testler `RegistrationServiceTest` 21, `BasvuruSayfaTest` 9.
   - psql: 53/53 kısıt testi geçti; 13'ü yeni (SL004, SL005, `ck_tournament_teams_review`, yalnızca iptal maçla açık kalma).
   - Tarayıcı (dev seed): Voleybolda Ege Kaplanları ve Mühendislik Yıldızları onaylandı. İkisi puan tablosunda 0'larla göründü ve listede onaylı takım sayısı 2 oldu. İİBF Şimşekleri yeniden değerlendirmeye alındı (gerekçesi temizlendi). Basketbolda "Fikstür oluşturulduğu için başvurular kapandı" mesajı gösterildi.
+
+## Adım 6: Otomatik round-robin fikstür
+
+**Algoritma (`RoundRobin`, veritabanından bağımsız saf Java):** circle / Berger yöntemi.
+- Takım sayısı n tekse listeye "BAY" yer tutucusu eklenir ve sayı çifte (n') tamamlanır. Yer tutucu sabit konumda (dizinin sonu) durur; kalan n'−1 konum her turda bir adım döner. Tur sayısı n'−1, turdaki eşleşme sayısı n'/2'dir. BAY ile eşleşen takım o turda bay geçer; bu eşleşme için maç kaydı oluşmaz.
+- r. turda (0'dan): sabit konum r. konumdaki takımla eşleşir. Diğer eşleşmeler (r+k) mod (n'−1) ile (r−k) mod (n'−1) konumlarıdır (k = 1 … n'/2−1).
+- **Ev/deplasman kuralı:** (r+k) konumundaki takım ev sahibidir. Böylece dönen her takım k'li eşleşmelerde n'/2−1 kez ev, n'/2−1 kez deplasman oynar. Sabit konumla eşleşmede r çiftse dönen takım, r tekse sabit takım ev sahibidir. Sonuç: tek devrede ev ve deplasman sayıları arasındaki fark en fazla 1'dir. Takım sayısı tekse fark 0'dır, çünkü sabit konumda BAY durur.
+- **Çift devre:** 2. yarıdaki her tur, 1. yarıdaki karşılığının ev/deplasman ters çevrilmiş hâlidir; tur numaraları kaldığı yerden devam eder. Her ikili iki kez, iki farklı yönde karşılaşır; her takımın ev ve deplasman sayısı eşittir.
+- **Takım sırası:** Varsayılan olarak onaylı takımlar Türkçe alfabe sırasıyla alınır, yani aynı girdi her zaman aynı fikstürü verir. "Takım sırasını karıştır" seçilirse controller rastgele bir seed üretir ve servis sırayı `Collections.shuffle(liste, new Random(seed))` ile karıştırır. Testler sabit seed kullandığı için sonuç tekrarlanabilir. Karıştırma yalnızca girdi sırasını değiştirir; algoritmanın özellikleri her sırada korunur (testle gösterildi).
+
+| Takım | Tek devre (tur / maç) | Çift devre (tur / maç) | Bay |
+|---|---|---|---|
+| 3 | 3 / 3 | 6 / 6 | her takım her devrede 1 kez |
+| 4 | 3 / 6 | 6 / 12 | yok |
+| 7 | 7 / 21 | 14 / 42 | her takım her devrede 1 kez |
+| 8 | 7 / 28 | 14 / 56 | yok |
+
+**Bay için tablo tutulmadı; bay SQL ile hesaplanır.**
+- **Gerekçe:** Bay, maç tablosunda zaten var olan bilginin sonucudur: bir turda maçı olmayan onaylı takım o turda bay geçmiştir. Ayrı bir tablo aynı bilgiyi ikinci kez tutar ve zamanla maçlarla çelişebilirdi; örneğin maç silindiğinde ya da takım değiştirildiğinde. Fikstürden sonra onaylı takımlar değişemediği için (SL004) hesaplanan sonuç her zaman doğrudur.
+- **Sorgu (`MatchRepository.bayGecenler`), satır satır:**
+
+```sql
+SELECT tur.round_no AS "roundNo",                         -- (1)
+       t.name       AS "teamName"
+  FROM (SELECT DISTINCT round_no FROM matches
+         WHERE tournament_id = :tournamentId) AS tur      -- (2)
+ CROSS JOIN tournament_teams tt                            -- (3)
+  JOIN teams t ON t.id = tt.team_id                        -- (4)
+ WHERE tt.tournament_id = :tournamentId                    -- (5)
+   AND tt.status = 'ONAYLANDI'
+   AND NOT EXISTS (SELECT 1                                -- (6)
+                     FROM matches m
+                    WHERE m.tournament_id = :tournamentId
+                      AND m.round_no = tur.round_no
+                      AND tt.team_id IN (m.home_team_id, m.away_team_id))
+ ORDER BY tur.round_no, t.name COLLATE "tr-TR-x-icu"       -- (7)
+```
+  1. Sonuç satırı: tur numarası ve o turda bay geçen takımın adı.
+  2. Türetilmiş tablo `tur`: turnuvanın maçlarında geçen farklı tur numaraları. Turlar ayrı bir tabloda tutulmadığı için maçlardan çıkarılır; maçı olmayan tur da olmaz.
+  3. `CROSS JOIN`: her tur, başvuru satırlarının her biriyle eşlenir (tur × başvuru kartezyen çarpımı). Her (tur, takım) ikilisi için bay olup olmadığı sorulacak.
+  4. `JOIN teams`: takım adını getirir.
+  5. Çarpım, bu turnuvanın yalnızca ONAYLANDI başvurularıyla sınırlanır. Bekleyen veya reddedilen takımlar fikstürde olmadığı için bay da sayılmaz.
+  6. `NOT EXISTS`: bu turnuvada, bu turda, takımın ev ya da deplasman olarak yer aldığı hiçbir maç yoksa satır kalır. Bu satır o turun bay geçen takımıdır. İptal maçlar da sayılır: maçı iptal edilen takım o turda bay değildir, çünkü fikstürde bir eşleşmesi vardı. Alt sorgu `ix_matches_tournament` indeksini kullanır.
+  7. Tura göre, tur içinde Türkçe alfabe sırasıyla sıralanır. Java yalnızca bu satırları tur kartlarına dağıtır; hesap yapmaz.
+
+**Servis (`FixtureService.olustur`) ve kilit:**
+- İşlemin tamamı tek transaction'dır.
+- **İlk iş:** `pg_advisory_xact_lock(4243, turnuvaId)` alınır. Bu, başvuru trigger'ının (V5) aldığı turnuva kilidinin aynısıdır. Maç sayısı ve onaylı takımlar bu kilitten **sonra** okunur. READ COMMITTED'da her ifade yeni bir snapshot gördüğü için, kilidi bekleyen işlem öncekinin commit ettiği maçları görür.
+  - Aynı anda başlatılan ikinci üretim "Bu turnuvanın fikstürü zaten var." hatasını alır.
+  - Üretim sürerken verilen bir onay, trigger'da bekler ve SL004 ile reddedilir. Böylece fikstür, onaylı takım listesinin yarım hâline dayanmaz.
+- **Ön koşullar:**
+  - En az 2 onaylı takım gerekir.
+  - Turnuvada maç varsa yalnızca yeniden oluşturma istenirse devam edilir.
+  - **Yeniden oluşturma kuralı (kullanıcı kararıyla genişletildi):** PLANLANDI veya OYNANDI maç yoksa izin verilir ve TASLAK ile İPTAL maçların hepsi silinir. Planlanmış veya oynanmış maç, saha/tarih ataması ya da sonuç demektir; bunları silmek gerçek veriyi yok ederdi.
+  - Silme işlemi `DELETE … WHERE tournament_id` ile yapılır. İptal maçların olası sonuç ve istatistik satırları FK'deki `ON DELETE CASCADE` ile gider.
+- **Kayıt:** Maçlar TASLAK olarak (saha, tarih ve saat boş) `round_no` ile toplu kaydedilir. Tarihsiz oldukları için SL001 trigger'ı devreye girmez; saha ve tarih 11. adımda atanır.
+- **"Turda tek maç" kuralı:** Bu adımda kuralı algoritma garanti ediyor ve testle sınanıyor. DB'deki karşılığı 11. adımda V6 trigger'ı (SL006) olarak eklenecek; o adımda elle takım değiştirme gelecek.
+
+**Arayüz:**
+- Turnuva detayında "Fikstür" bölümü var.
+  - Tek/çift devre seçimi ve her biri için tur/maç önizlemesi; takım sayısı tekse bay notu.
+  - "Takım sırasını karıştır" seçeneği.
+  - Uyarı: "Fikstür oluşturulduğunda başvurular kapanır.", bekleyen başvuru sayısıyla.
+  - Zorunlu onay kutusu. Tarayıcıda `required`, sunucuda `onay` parametresi kontrol edilir.
+  - Yalnızca TASLAK/İPTAL maç varken "Fikstürü sil ve yeniden oluştur"; planlanmış maç varsa kilit mesajı.
+- `/turnuva/{id}/fikstur`: tur kartları, maç durum rozeti (`bilesenler :: macRozeti`), saha/tarih (yoksa "—"), skor ve "Bay: …" satırı.
+- Navbar'da "Fikstür" artık bir bağlantı. `/fikstur`, puan tablosundaki varsayılan turnuva kuralıyla yönlendirir.
+
+**Test sonuçları:**
+- JUnit: 207/207 geçti. Yeni testler:
+  - `RoundRobinTest` 54: 2, 3, 4, 7 ve 8 takım açıkça; ek olarak 2–20 arası her sayı tek ve çift devrede, ve 8 farklı seed ile karıştırılmış sıra. Her durumda ikililer, turda tek maç, ev/deplasman dengesi, bay sayısı ve ayna devre denetlendi.
+  - `FixtureServiceTest` 14: ön koşullar; TASLAK + İPTAL karışıkken yeniden oluşturma; PLANLANDI/OYNANDI kilidi; SL004; sabit seed tekrarı; eşzamanlılık.
+    - Eşzamanlılık: iki üretimden yalnızca biri başarılı oluyor; ikinci üretim kilidi en az 1,2 saniye bekliyor; üretim sırasında gelen onay SL004 alıyor.
+  - `FiksturSayfaTest` 10 (MockMvc). `TasarimTest`'te "yakında" sayısı 4'e indi.
+- psql: 53/53 kısıt testi geçti (şema değişmedi, migration yok).
+- Tarayıcı (dev seed, masaüstü ve mobil):
+  - Voleybolda İİBF Şimşekleri onaylandı ve takım sayısı 3 oldu. Onay kutusu işaretlenmeden gönderim tarayıcıda durdu.
+  - Çift devre fikstür oluştu: 6 tur, 6 maç, her turda bir bay; her takım iki kez bay geçti ve 4–6. turlar 1–3'ün ters hâli çıktı.
+  - Ardından detayda "başvurular kapandı" mesajı ve yeniden oluşturma seçeneği göründü.
+  - Futbol fikstüründe skorlar, saha/tarih ve durum rozetleri doğru göründü; yeniden oluşturma kilitliydi.

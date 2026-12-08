@@ -57,9 +57,14 @@
                         <i class="bi bi-flag"></i> Turnuvalar
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/fikstur}"
+                       th:classappend="${aktif == 'fikstur'} ? 'active'"
+                       th:attr="aria-current=${aktif == 'fikstur'} ? 'page' : null">
+                        <i class="bi bi-calendar3"></i> Fikstür
+                    </a>
+                </li>
                 <!-- Henüz olmayan sayfalar: pasif + "yakında" rozeti. Sayfa eklendikçe yukarıdaki gibi bağlantıya çevrilir. -->
-
-                <li th:replace="~{fragments/layout :: menuYakinda('Fikstür', 'bi-calendar3')}"></li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Takımlar', 'bi-people')}"></li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Oyuncular', 'bi-person-badge')}"></li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Sahalar', 'bi-geo-alt')}"></li>

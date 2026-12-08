@@ -69,4 +69,63 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     boolean existsMatchOutsideRange(@Param("tournamentId") Long tournamentId,
                                     @Param("baslangic") LocalDate baslangic,
                                     @Param("bitis") LocalDate bitis);
+
+    /** Turnuvada verilen durumlardan birinde maç var mı (ör. PLANLANDI/OYNANDI: fikstür yeniden oluşturulamaz)? */
+    boolean existsByTournamentIdAndStatusIn(Long tournamentId, java.util.Collection<com.sporligi.yonetimsistemi.entity.MatchStatus> statuses);
+
+    /**
+     * Fikstür yeniden oluşturulurken turnuvanın tüm maçlarını siler (FixtureService yalnızca TASLAK/IPTAL
+     * maç varken çağırır). Sonuç ve istatistik satırları FK'deki ON DELETE CASCADE ile gider.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM matches WHERE tournament_id = :tournamentId", nativeQuery = true)
+    int turnuvaMaclariniSil(@Param("tournamentId") Long tournamentId);
+
+    /**
+     * Fikstür ekranı: turnuvanın maçları tur sırasıyla; ev ve deplasman takımı (teams'e iki JOIN),
+     * saha (LEFT JOIN, TASLAK maçta yok) ve skor (LEFT JOIN, yalnızca oynanmış maçta var).
+     */
+    @Query(value = """
+            SELECT m.id           AS "id",
+                   m.round_no     AS "roundNo",
+                   ev.name        AS "homeTeam",
+                   dep.name       AS "awayTeam",
+                   m.status       AS "status",
+                   v.name         AS "venueName",
+                   m.match_date   AS "matchDate",
+                   m.match_time   AS "matchTime",
+                   r.home_score   AS "homeScore",
+                   r.away_score   AS "awayScore"
+              FROM matches m
+              JOIN teams ev  ON ev.id  = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+              LEFT JOIN venues v        ON v.id = m.venue_id
+              LEFT JOIN match_results r ON r.match_id = m.id
+             WHERE m.tournament_id = :tournamentId
+             ORDER BY m.round_no, m.match_date NULLS LAST, m.match_time NULLS LAST, m.id
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.FiksturSatiri> fiksturListesi(@Param("tournamentId") Long tournamentId);
+
+    /**
+     * Bay geçen takımlar: turnuvanın her turu (maçlardaki farklı round_no değerleri) ile onaylı takımlar
+     * CROSS JOIN ile eşlenir; o turda ev ya da deplasman olarak hiçbir maçı olmayan (NOT EXISTS) takım
+     * o turda bay geçmiştir. İptal maçlar da sayılır: maçı iptal edilen takım bay değildir.
+     * Ayrı bir tablo tutulmaz; fikstürden sonra onaylı takımlar değişemediği için (SL004) sonuç tutarlıdır.
+     */
+    @Query(value = """
+            SELECT tur.round_no AS "roundNo",
+                   t.name       AS "teamName"
+              FROM (SELECT DISTINCT round_no FROM matches WHERE tournament_id = :tournamentId) AS tur
+             CROSS JOIN tournament_teams tt
+              JOIN teams t ON t.id = tt.team_id
+             WHERE tt.tournament_id = :tournamentId
+               AND tt.status = 'ONAYLANDI'
+               AND NOT EXISTS (SELECT 1
+                                 FROM matches m
+                                WHERE m.tournament_id = :tournamentId
+                                  AND m.round_no = tur.round_no
+                                  AND tt.team_id IN (m.home_team_id, m.away_team_id))
+             ORDER BY tur.round_no, t.name COLLATE "tr-TR-x-icu"
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.BaySatiri> bayGecenler(@Param("tournamentId") Long tournamentId);
 }

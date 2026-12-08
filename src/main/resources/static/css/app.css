@@ -663,3 +663,137 @@ body.sl-body {
         padding: 0.55rem 0.5rem;
     }
 }
+
+/* ================================================================ Fikstür (6. adım) */
+
+/* Maç durum rozetleri (taslak / planlandı / oynandı / iptal); taban: .sl-durum-rozeti */
+.sl-mac-taslak {
+    color: var(--sl-metin-soluk);
+    background: #eceef2;
+}
+
+.sl-mac-planlandi {
+    color: var(--sl-ana-acik);
+    background: var(--sl-ana-soluk);
+}
+
+.sl-mac-oynandi {
+    color: #0f5132;
+    background: var(--sl-basari-soluk);
+}
+
+.sl-mac-iptal {
+    color: #842029;
+    background: var(--sl-tehlike-soluk);
+}
+
+/* Uyarı kutusu (ör. fikstür oluşunca başvurular kapanır) */
+.sl-uyari {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.5rem;
+    background: var(--sl-vurgu-soluk);
+    color: #7a4f01;
+    font-size: 0.9rem;
+}
+
+/* Seçenek kutuları (tek / çift devre) */
+.sl-secenekler {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
+.sl-secenek {
+    display: block;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--sl-cizgi);
+    border-radius: 0.5rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sl-secenek:has(input:checked) {
+    border-color: var(--sl-vurgu);
+    background: var(--sl-vurgu-soluk);
+}
+
+.sl-secenek .form-check-input {
+    float: none;
+    margin: 0 0.35rem 0 0;
+}
+
+.sl-secenek-detay {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--sl-metin-soluk);
+}
+
+/* Tur kartı: maç satırları ve bay satırı */
+.sl-tur-liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sl-tur-mac {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--sl-cizgi);
+}
+
+.sl-tur-mac:last-child {
+    border-bottom: 0;
+}
+
+.sl-takim-ev,
+.sl-takim-dep {
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sl-takim-ev {
+    text-align: right;
+}
+
+.sl-skor {
+    min-width: 3.25rem;
+    text-align: center;
+    font-weight: 700;
+    color: var(--sl-ana);
+    font-variant-numeric: tabular-nums;
+}
+
+.sl-mac-bilgi {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-tur-mac-iptal .sl-takim-ev,
+.sl-tur-mac-iptal .sl-takim-dep {
+    color: var(--sl-metin-soluk);
+    text-decoration: line-through;
+}
+
+.sl-bay {
+    padding: 0.55rem 1rem;
+    border-top: 1px dashed var(--sl-cizgi);
+    border-radius: 0 0 var(--sl-radius) var(--sl-radius);
+    background: var(--sl-zemin);
+    font-size: 0.85rem;
+    color: var(--sl-metin-soluk);
+}

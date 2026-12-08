@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
+<head>
+    <title>Fikstür · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Fikstür</h1>
+        <p>Turnuva maçları tur tur; saha ve tarih atanmamış maçlar taslak olarak görünür</p>
+    </div>
+
+    <div class="sl-kart sl-bos" th:if="${seciliTurnuva == null}">
+        <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+        Gösterilecek turnuva yok.
+    </div>
+
+    <th:block th:if="${seciliTurnuva != null}">
+        <section class="sl-kart mb-3">
+            <div class="sl-kart-baslik">
+                <div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span th:replace="~{fragments/bilesenler :: sporRozeti(${seciliTurnuva.sportType})}"></span>
+                        <h2><a class="sl-baslik-link" th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})}"
+                               th:text="${seciliTurnuva.name}" title="Turnuva detayı">Turnuva</a></h2>
+                    </div>
+                    <div class="sl-aciklama" th:unless="${#lists.isEmpty(turlar)}"
+                         th:text="|${#lists.size(turlar)} tur · ${#aggregates.sum(turlar.![maclar.size()])} maç|">6 tur · 6 maç</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <label for="turnuvaSecimi" class="visually-hidden">Turnuva seçin</label>
+                    <select id="turnuvaSecimi" class="form-select form-select-sm sl-secim"
+                            onchange="window.location.href = this.value">
+                        <option th:each="t : ${turnuvalar}"
+                                th:value="@{/turnuva/{id}/fikstur(id=${t.id})}"
+                                th:selected="${t.id == seciliTurnuva.id}"
+                                th:text="${t.name}">Turnuva</option>
+                    </select>
+                    <a th:href="@{/turnuva/{id}/puan-durumu(id=${seciliTurnuva.id})}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+                        <i class="bi bi-list-ol"></i> Puan Tablosu
+                    </a>
+                </div>
+            </div>
+            <div class="sl-bos" th:if="${#lists.isEmpty(turlar)}">
+                <i class="bi bi-calendar-plus fs-2 d-block mb-2"></i>
+                Bu turnuvanın fikstürü henüz oluşturulmadı.
+                <div class="mt-2">
+                    <a th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})} + '#fikstur'" class="btn btn-sm btn-sl-ana">
+                        <i class="bi bi-shuffle"></i> Fikstür oluştur
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tur kartları: maçlar FixtureService.turlar (native SQL), bay geçenler bayGecenler sorgusundan -->
+        <div class="row g-3" th:unless="${#lists.isEmpty(turlar)}">
+            <div class="col-md-6 col-xl-4" th:each="tur : ${turlar}">
+                <section class="sl-kart h-100 d-flex flex-column" th:id="|tur-${tur.no}|">
+                    <div class="sl-kart-baslik">
+                        <h2 th:text="|Tur ${tur.no}|">Tur 1</h2>
+                        <span class="sl-aciklama" th:text="|${#lists.size(tur.maclar)} maç|">2 maç</span>
+                    </div>
+                    <ul class="sl-tur-liste flex-grow-1">
+                        <li class="sl-tur-mac" th:each="m : ${tur.maclar}"
+                            th:classappend="${m.status == 'IPTAL'} ? 'sl-tur-mac-iptal'">
+                            <span class="sl-takim-ev" th:text="${m.homeTeam}">Ev</span>
+                            <span class="sl-skor"
+                                  th:text="${m.homeScore != null} ? |${m.homeScore} - ${m.awayScore}| : 'vs'">vs</span>
+                            <span class="sl-takim-dep" th:text="${m.awayTeam}">Deplasman</span>
+                            <span class="sl-mac-bilgi">
+                                <span th:replace="~{fragments/bilesenler :: macRozeti(${m.status})}"></span>
+                                <span><i class="bi bi-geo-alt"></i>
+                                    <th:block th:text="${m.venueName != null} ? ${m.venueName} : '—'">—</th:block></span>
+                                <span><i class="bi bi-clock"></i>
+                                    <th:block th:text="${m.matchDate != null}
+                                        ? ${#temporals.format(m.matchDate, 'dd.MM.yyyy')} + (${m.matchTime != null} ? ' ' + ${#temporals.format(m.matchTime, 'HH:mm')} : '')
+                                        : '—'">—</th:block></span>
+                            </span>
+                        </li>
+                    </ul>
+                    <div class="sl-bay" th:unless="${#lists.isEmpty(tur.baylar)}">
+                        <i class="bi bi-person-dash"></i>
+                        Bay: <strong th:text="${#strings.listJoin(tur.baylar, ', ')}">Takım</strong>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </th:block>
+</main>
+</body>
+</html>

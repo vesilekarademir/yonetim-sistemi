@@ -62,4 +62,6 @@ public interface TournamentTeamRepository extends JpaRepository<TournamentTeam, 
              ORDER BY s.sira NULLS FIRST
             """, nativeQuery = true)
     List<BasvuruOzetSatiri> basvuruOzeti(@Param("turnuvaId") Long turnuvaId);
+
+    long countByTournamentIdAndStatus(Long tournamentId, RegistrationStatus status);
 }

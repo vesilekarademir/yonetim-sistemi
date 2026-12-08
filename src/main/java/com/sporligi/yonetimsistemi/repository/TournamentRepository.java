@@ -78,4 +78,14 @@ public interface TournamentRepository extends JpaRepository<Tournament, Long> {
 
     /** Seçim listesi için: en yeni turnuva üstte. */
     List<Tournament> findAllByOrderByStartDateDescIdDesc();
+
+    /**
+     * Turnuva kilidi: pg_advisory_xact_lock(4243, turnuvaId). Başvuru trigger'ı (trg_tournament_teams_rules)
+     * aynı anahtarı alır; fikstür üretimi bu kilitle başvuru onay/ret işlemleriyle ve başka bir üretimle
+     * sıraya girer. Kilit transaction sonunda kendiliğinden bırakılır. Fonksiyon void döndüğü için
+     * dış sorgu sabit 1 seçer.
+     */
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(4243, CAST(:turnuvaId AS INTEGER))) AS kilit",
+            nativeQuery = true)
+    int turnuvaKilidiAl(@Param("turnuvaId") Long turnuvaId);
 }

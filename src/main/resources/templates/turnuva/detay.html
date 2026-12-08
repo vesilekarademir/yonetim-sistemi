@@ -31,6 +31,9 @@
                 <a th:href="@{/turnuva/{id}/puan-durumu(id=${t.id})}" class="btn btn-sl-vurgu">
                     <i class="bi bi-list-ol"></i> Puan Tablosu
                 </a>
+                <a th:if="${t.tumMac > 0}" th:href="@{/turnuva/{id}/fikstur(id=${t.id})}" class="btn btn-outline-secondary">
+                    <i class="bi bi-calendar3"></i> Fikstür
+                </a>
                 <a th:href="@{/turnuvalar/{id}/duzenle(id=${t.id})}" class="btn btn-outline-secondary">
                     <i class="bi bi-pencil"></i> Düzenle
                 </a>
@@ -55,7 +58,7 @@
     <div class="row g-3">
         <!-- Maç özeti (sayılar TournamentRepository'deki native sorgudan) -->
         <div class="col-xl-4">
-            <section class="sl-kart h-100">
+            <section class="sl-kart">
                 <div class="sl-kart-baslik"><h2>Maç Özeti</h2></div>
                 <div class="sl-kart-govde">
                     <div class="sl-mini-istatistikler sl-mini-izgara">
@@ -81,8 +84,92 @@
                         </div>
                     </div>
                     <p class="sl-aciklama mt-3 mb-0" th:if="${t.tumMac == 0}">
-                        Bu turnuvada henüz maç yok. Fikstür, başvurular onaylandıktan sonra oluşturulacak.
+                        Bu turnuvada henüz maç yok. Fikstür, onaylı takımlardan aşağıdaki bölümde oluşturulur.
                     </p>
+                </div>
+            </section>
+
+            <!-- Fikstür: otomatik round-robin üretimi (FixtureService). fd = FiksturDurumu -->
+            <section class="sl-kart mt-3" id="fikstur">
+                <div class="sl-kart-baslik">
+                    <h2>Fikstür</h2>
+                    <a th:if="${fd.macSayisi > 0}" th:href="@{/turnuva/{id}/fikstur(id=${t.id})}"
+                       class="btn btn-sm btn-outline-secondary text-nowrap">
+                        <i class="bi bi-calendar3"></i> Fikstürü gör
+                    </a>
+                </div>
+                <div class="sl-kart-govde">
+                    <!-- Planlanmış/oynanmış maç var: yeniden üretim kapalı -->
+                    <div th:if="${fd.durum == 'KILITLI'}" class="sl-bilgi" role="status">
+                        <i class="bi bi-lock-fill"></i> <span th:text="${fd.engel}">Kilitli.</span>
+                    </div>
+
+                    <th:block th:unless="${fd.durum == 'KILITLI'}">
+                        <p class="sl-aciklama" th:if="${fd.durum == 'YOK'}">
+                            <strong th:text="${fd.onayliTakim}">4</strong> onaylı takımdan herkesin herkesle oynadığı
+                            (round-robin) fikstür üretilir. Maçlar taslak oluşur; saha ve tarih sonra atanır.
+                        </p>
+                        <p class="sl-aciklama" th:if="${fd.durum == 'TASLAK'}">
+                            Fikstür taslak hâlinde (<span th:text="${fd.macSayisi}">6</span> maç; saha ve tarih atanmadı).
+                            Yeniden oluşturulursa mevcut taslak ve iptal maçların hepsi silinir.
+                        </p>
+
+                        <div th:if="${fd.engel != null}" class="sl-bilgi" role="status">
+                            <i class="bi bi-info-circle"></i> <span th:text="${fd.engel}">Engel.</span>
+                        </div>
+
+                        <form th:if="${fd.engel == null}" method="post" class="sl-form"
+                              th:action="@{/turnuvalar/{id}/fikstur(id=${t.id})}">
+                            <input type="hidden" name="yeniden" th:value="${fd.durum == 'TASLAK'}">
+                            <fieldset class="mb-2">
+                                <legend class="form-label">Devre</legend>
+                                <div class="sl-secenekler">
+                                    <label class="sl-secenek">
+                                        <input class="form-check-input" type="radio" name="devre" value="TEK" checked>
+                                        Tek devre
+                                        <span class="sl-secenek-detay" th:text="|${fd.tekTur} tur · ${fd.tekMac} maç|">3 tur · 6 maç</span>
+                                    </label>
+                                    <label class="sl-secenek">
+                                        <input class="form-check-input" type="radio" name="devre" value="CIFT">
+                                        Çift devre
+                                        <span class="sl-secenek-detay" th:text="|${fd.ciftTur} tur · ${fd.ciftMac} maç|">6 tur · 12 maç</span>
+                                    </label>
+                                </div>
+                            </fieldset>
+                            <p class="sl-aciklama mb-2" th:if="${fd.bayVar()}">
+                                <i class="bi bi-person-dash"></i> Takım sayısı tek: her turda bir takım bay geçer.
+                            </p>
+
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="karistir" id="karistir" value="true">
+                                <label class="form-check-label" for="karistir">Takım sırasını karıştır</label>
+                                <div class="form-text">İşaretlenmezse takımlar alfabe sırasıyla eşleştirilir.</div>
+                            </div>
+
+                            <div class="sl-uyari mb-2" th:if="${fd.basvuruAcik}" role="note">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <div>
+                                    <strong>Fikstür oluşturulduğunda başvurular kapanır.</strong>
+                                    <span th:if="${fd.bekleyenBasvuru > 0}"
+                                          th:text="|${fd.bekleyenBasvuru} bekleyen başvuru değerlendirilmeden kalacak.|">1 bekleyen başvuru</span>
+                                </div>
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="onay" id="fiksturOnay" value="true" required>
+                                <label class="form-check-label" for="fiksturOnay"
+                                       th:text="${fd.durum == 'YOK'} ? 'Başvuruların kapanacağını anladım'
+                                               : (${fd.basvuruAcik} ? 'Mevcut maçların silineceğini ve başvuruların kapanacağını anladım'
+                                                                    : 'Mevcut maçların silineceğini anladım')">Onay</label>
+                            </div>
+
+                            <button type="submit" class="btn w-100"
+                                    th:classappend="${fd.durum == 'YOK'} ? 'btn-sl-ana' : 'btn-outline-danger'">
+                                <th:block th:if="${fd.durum == 'YOK'}"><i class="bi bi-shuffle"></i> Fikstür oluştur</th:block>
+                                <th:block th:unless="${fd.durum == 'YOK'}"><i class="bi bi-arrow-repeat"></i> Fikstürü sil ve yeniden oluştur</th:block>
+                            </button>
+                        </form>
+                    </th:block>
                 </div>
             </section>
         </div>

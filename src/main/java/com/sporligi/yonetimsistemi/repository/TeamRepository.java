@@ -18,4 +18,15 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
              ORDER BY t.name COLLATE "tr-TR-x-icu"
             """, nativeQuery = true)
     List<Team> basvurmamisTakimlar(@Param("turnuvaId") Long turnuvaId);
+
+    /** Turnuvanın onaylı takımları, Türkçe alfabe sırasıyla (fikstür üretiminin varsayılan sırası). */
+    @Query(value = """
+            SELECT t.*
+              FROM teams t
+              JOIN tournament_teams tt ON tt.team_id = t.id
+             WHERE tt.tournament_id = :turnuvaId
+               AND tt.status = 'ONAYLANDI'
+             ORDER BY t.name COLLATE "tr-TR-x-icu", t.id
+            """, nativeQuery = true)
+    List<Team> onayliTakimlar(@Param("turnuvaId") Long turnuvaId);
 }

@@ -5,6 +5,7 @@ import com.sporligi.yonetimsistemi.dto.TurnuvaOzeti;
 import com.sporligi.yonetimsistemi.entity.RegistrationStatus;
 import com.sporligi.yonetimsistemi.entity.Tournament;
 import com.sporligi.yonetimsistemi.service.BusinessRuleException;
+import com.sporligi.yonetimsistemi.service.FixtureService;
 import com.sporligi.yonetimsistemi.service.RegistrationService;
 import com.sporligi.yonetimsistemi.service.TournamentService;
 import jakarta.validation.Valid;
@@ -35,10 +36,13 @@ public class TournamentController {
 
     private final TournamentService tournamentService;
     private final RegistrationService registrationService;
+    private final FixtureService fixtureService;
 
-    public TournamentController(TournamentService tournamentService, RegistrationService registrationService) {
+    public TournamentController(TournamentService tournamentService, RegistrationService registrationService,
+                                FixtureService fixtureService) {
         this.tournamentService = tournamentService;
         this.registrationService = registrationService;
+        this.fixtureService = fixtureService;
     }
 
     @GetMapping
@@ -87,6 +91,7 @@ public class TournamentController {
         model.addAttribute("basvurabilecekTakimlar", registrationService.basvurabilecekTakimlar(id));
         model.addAttribute("basvuruKapali", registrationService.basvuruKapaliNedeni(id, bugun).orElse(null));
         model.addAttribute("kararKapali", registrationService.kararKapaliNedeni(id).orElse(null));
+        model.addAttribute("fd", fixtureService.durum(id));
         return "turnuva/detay";
     }
 

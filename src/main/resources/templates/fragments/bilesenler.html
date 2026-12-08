@@ -27,6 +27,15 @@
     <th:block th:case="*"><i class="bi bi-hourglass-split"></i> Beklemede</th:block>
 </span>
 
+<!-- Maç durum rozeti: TASLAK | PLANLANDI | OYNANDI | IPTAL -->
+<span th:fragment="macRozeti(durum)" class="sl-durum-rozeti" th:switch="${durum}"
+      th:classappend="${durum == 'PLANLANDI'} ? 'sl-mac-planlandi' : (${durum == 'OYNANDI'} ? 'sl-mac-oynandi' : (${durum == 'IPTAL'} ? 'sl-mac-iptal' : 'sl-mac-taslak'))">
+    <th:block th:case="'PLANLANDI'"><i class="bi bi-calendar-check"></i> Planlandı</th:block>
+    <th:block th:case="'OYNANDI'"><i class="bi bi-check2-circle"></i> Oynandı</th:block>
+    <th:block th:case="'IPTAL'"><i class="bi bi-slash-circle"></i> İptal</th:block>
+    <th:block th:case="*"><i class="bi bi-pencil-square"></i> Taslak</th:block>
+</span>
+
 <!-- Tarih aralığı: NULL tarih "belirsiz" yazılır -->
 <span th:fragment="tarihAraligi(bas, bit)">
     <th:block th:text="${bas != null} ? ${#temporals.format(bas, 'dd.MM.yyyy')} : 'belirsiz'">01.11.2026</th:block>
