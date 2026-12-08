@@ -235,23 +235,26 @@ INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES
     (2, 'Basketbol Kupası 2026', 'BASKETBOL', '2026-11-01', '2026-12-31'),
     (3, 'Bahar Voleybol Turnuvası 2027', 'VOLEYBOL', '2027-03-01', '2027-04-30');
 
-INSERT INTO tournament_teams (id, tournament_id, team_id, status, applied_at) VALUES
-    (1, 1, 1, 'ONAYLANDI', '2026-10-11 10:00:00'),
-    (2, 1, 2, 'ONAYLANDI', '2026-10-12 10:00:00'),
-    (3, 1, 3, 'ONAYLANDI', '2026-10-13 10:00:00'),
-    (4, 1, 4, 'ONAYLANDI', '2026-10-14 10:00:00'),
-    (5, 1, 5, 'ONAYLANDI', '2026-10-15 10:00:00'),
-    (6, 1, 6, 'ONAYLANDI', '2026-10-16 10:00:00'),
-    (7, 1, 7, 'ONAYLANDI', '2026-10-17 10:00:00'),
-    (8, 1, 8, 'ONAYLANDI', '2026-10-18 10:00:00'),
-    (9, 2, 1, 'ONAYLANDI', '2026-10-20 14:00:00'),
-    (10, 2, 2, 'ONAYLANDI', '2026-10-20 14:00:00'),
-    (11, 2, 4, 'ONAYLANDI', '2026-10-20 14:00:00'),
-    (12, 2, 7, 'ONAYLANDI', '2026-10-20 14:00:00'),
-    (13, 2, 5, 'BEKLEMEDE', '2026-10-28 09:30:00'),
-    (14, 3, 3, 'BEKLEMEDE', '2026-12-01 11:00:00'),
-    (15, 3, 6, 'BEKLEMEDE', '2026-12-02 15:15:00'),
-    (16, 3, 8, 'REDDEDILDI', '2026-11-30 16:45:00');
+-- Başvurular maçlardan ÖNCE eklenir: trg_tournament_teams_rules (V5), fikstürü olan turnuvaya
+-- başvuru eklenmesini engeller (SL004). Karar verilmiş başvurularda reviewed_at doludur.
+INSERT INTO tournament_teams (id, tournament_id, team_id, status, applied_at, reviewed_at, review_note) VALUES
+    (1, 1, 1, 'ONAYLANDI', '2026-10-11 10:00:00', '2026-10-20 09:00:00', NULL),
+    (2, 1, 2, 'ONAYLANDI', '2026-10-12 10:00:00', '2026-10-20 09:00:00', NULL),
+    (3, 1, 3, 'ONAYLANDI', '2026-10-13 10:00:00', '2026-10-20 09:00:00', NULL),
+    (4, 1, 4, 'ONAYLANDI', '2026-10-14 10:00:00', '2026-10-20 09:00:00', NULL),
+    (5, 1, 5, 'ONAYLANDI', '2026-10-15 10:00:00', '2026-10-20 09:00:00', NULL),
+    (6, 1, 6, 'ONAYLANDI', '2026-10-16 10:00:00', '2026-10-20 09:00:00', NULL),
+    (7, 1, 7, 'ONAYLANDI', '2026-10-17 10:00:00', '2026-10-20 09:00:00', NULL),
+    (8, 1, 8, 'ONAYLANDI', '2026-10-18 10:00:00', '2026-10-20 09:00:00', NULL),
+    (9, 2, 1, 'ONAYLANDI', '2026-10-20 14:00:00', '2026-10-25 10:00:00', NULL),
+    (10, 2, 2, 'ONAYLANDI', '2026-10-20 14:00:00', '2026-10-25 10:00:00', NULL),
+    (11, 2, 4, 'ONAYLANDI', '2026-10-20 14:00:00', '2026-10-25 10:00:00', NULL),
+    (12, 2, 7, 'ONAYLANDI', '2026-10-20 14:00:00', '2026-10-25 10:00:00', NULL),
+    (13, 2, 5, 'BEKLEMEDE', '2026-10-28 09:30:00', NULL, NULL),
+    (14, 3, 3, 'BEKLEMEDE', '2026-12-01 11:00:00', NULL, NULL),
+    (15, 3, 6, 'BEKLEMEDE', '2026-12-02 15:15:00', NULL, NULL),
+    (16, 3, 8, 'REDDEDILDI', '2026-11-30 16:45:00', '2026-12-03 13:00:00',
+         'Kadro listesi eksik teslim edildi; en az 10 oyuncu gerekli.');
 
 INSERT INTO matches (id, tournament_id, round_no, home_team_id, away_team_id, venue_id, match_date, match_time, status) VALUES
     (1, 1, 1, 1, 8, 1, '2026-11-07', '14:00', 'OYNANDI'),

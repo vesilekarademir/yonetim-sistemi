@@ -54,7 +54,7 @@
 
     <div class="row g-3">
         <!-- Maç özeti (sayılar TournamentRepository'deki native sorgudan) -->
-        <div class="col-lg-5">
+        <div class="col-xl-4">
             <section class="sl-kart h-100">
                 <div class="sl-kart-baslik"><h2>Maç Özeti</h2></div>
                 <div class="sl-kart-govde">
@@ -87,16 +87,124 @@
             </section>
         </div>
 
-        <!-- Başvurular: 10. adımda doldurulacak -->
-        <div class="col-lg-7">
-            <section class="sl-kart h-100">
+        <!-- Başvurular: durum filtresi (sayılar özet sorgusundan), ekleme formu, liste ve kararlar -->
+        <div class="col-xl-8">
+            <section class="sl-kart h-100" id="basvurular">
                 <div class="sl-kart-baslik">
                     <h2>Başvurular</h2>
-                    <span class="sl-aciklama" th:text="|${t.basvuru} başvuru|">0 başvuru</span>
+                    <nav class="sl-filtre" aria-label="Başvuru durum filtresi">
+                        <a th:href="@{/turnuvalar/{id}(id=${t.id})} + '#basvurular'"
+                           th:classappend="${filtre == ''} ? 'active'">Tümü <span th:text="${basvuruOzeti.toplam}">0</span></a>
+                        <a th:href="@{/turnuvalar/{id}(id=${t.id},durum='BEKLEMEDE')} + '#basvurular'"
+                           th:classappend="${filtre == 'BEKLEMEDE'} ? 'active'">Beklemede <span th:text="${basvuruOzeti.beklemede}">0</span></a>
+                        <a th:href="@{/turnuvalar/{id}(id=${t.id},durum='ONAYLANDI')} + '#basvurular'"
+                           th:classappend="${filtre == 'ONAYLANDI'} ? 'active'">Onaylandı <span th:text="${basvuruOzeti.onaylandi}">0</span></a>
+                        <a th:href="@{/turnuvalar/{id}(id=${t.id},durum='REDDEDILDI')} + '#basvurular'"
+                           th:classappend="${filtre == 'REDDEDILDI'} ? 'active'">Reddedildi <span th:text="${basvuruOzeti.reddedildi}">0</span></a>
+                    </nav>
                 </div>
-                <div class="sl-bos">
+
+                <!-- Yeni başvuru formu ya da başvuruların kapalı olma nedeni -->
+                <div class="sl-kart-govde sl-basvuru-form">
+                    <div th:if="${basvuruKapali != null}" class="sl-bilgi" role="status">
+                        <i class="bi bi-lock-fill"></i> <span th:text="${basvuruKapali}">Başvurular kapalı.</span>
+                    </div>
+                    <th:block th:if="${basvuruKapali == null}">
+                        <form th:action="@{/turnuvalar/{id}/basvurular(id=${t.id})}" method="post"
+                              class="sl-form sl-satir-form" th:unless="${#lists.isEmpty(basvurabilecekTakimlar)}">
+                            <input type="hidden" name="durum" th:value="${filtre}">
+                            <label for="takimId" class="form-label mb-0 text-nowrap">Takım başvurusu ekle</label>
+                            <select id="takimId" name="takimId" class="form-select" required>
+                                <option value="">Takım seçin…</option>
+                                <option th:each="tk : ${basvurabilecekTakimlar}" th:value="${tk.id}"
+                                        th:text="${tk.facultyOrCity != null} ? |${tk.name} (${tk.facultyOrCity})| : ${tk.name}">Takım</option>
+                            </select>
+                            <button type="submit" class="btn btn-sl-ana text-nowrap">
+                                <i class="bi bi-plus-lg"></i> Başvuru ekle
+                            </button>
+                        </form>
+                        <p class="sl-aciklama mb-0" th:if="${#lists.isEmpty(basvurabilecekTakimlar)}">
+                            Tüm takımlar bu turnuvaya başvurmuş.
+                        </p>
+                    </th:block>
+                </div>
+
+                <div class="sl-bos" th:if="${#lists.isEmpty(basvurular)}">
                     <i class="bi bi-inbox fs-2 d-block mb-2"></i>
-                    Başvurular 10. adımda eklenecek
+                    <span th:text="${filtre == ''} ? 'Bu turnuvaya henüz başvuru yok.' : 'Bu durumda başvuru yok.'">Başvuru yok.</span>
+                </div>
+
+                <div class="table-responsive" th:unless="${#lists.isEmpty(basvurular)}">
+                    <table class="table sl-tablo">
+                        <thead>
+                        <tr>
+                            <th class="sl-metin">Takım</th>
+                            <th class="sl-metin d-none d-md-table-cell">Fakülte / Bölüm</th>
+                            <th class="sl-metin">Başvuru</th>
+                            <th class="sl-metin">Durum</th>
+                            <th class="sl-metin text-end">İşlem</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <th:block th:each="b : ${basvurular}">
+                            <tr>
+                                <td class="sl-metin fw-semibold" th:text="${b.teamName}">Takım</td>
+                                <td class="sl-metin sl-alt-metin d-none d-md-table-cell" th:text="${b.facultyOrCity}">Fakülte</td>
+                                <td class="sl-metin sl-alt-metin text-nowrap"
+                                    th:text="${#temporals.format(b.appliedAt, 'dd.MM.yyyy')}">01.12.2026</td>
+                                <td class="sl-metin">
+                                    <span th:replace="~{fragments/bilesenler :: basvuruRozeti(${b.status})}"></span>
+                                    <div class="sl-karar" th:if="${b.reviewedAt != null}">
+                                        <span th:text="|Karar: ${#temporals.format(b.reviewedAt, 'dd.MM.yyyy HH:mm')}|">Karar</span>
+                                        <span class="sl-gerekce" th:if="${b.reviewNote != null}"
+                                              th:text="|Gerekçe: ${b.reviewNote}|">Gerekçe</span>
+                                    </div>
+                                </td>
+                                <td class="sl-metin text-end text-nowrap">
+                                    <span class="sl-alt-metin" th:if="${kararKapali != null}"
+                                          th:title="${kararKapali}">—</span>
+                                    <th:block th:if="${kararKapali == null}">
+                                        <form th:if="${b.status == 'BEKLEMEDE'}" class="d-inline" method="post"
+                                              th:action="@{/turnuvalar/{id}/basvurular/{bid}/onayla(id=${t.id},bid=${b.id})}">
+                                            <input type="hidden" name="durum" th:value="${filtre}">
+                                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                                <i class="bi bi-check-lg"></i> Onayla
+                                            </button>
+                                        </form>
+                                        <button th:if="${b.status == 'BEKLEMEDE' or b.status == 'ONAYLANDI'}" type="button"
+                                                class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" aria-expanded="false"
+                                                th:attr="data-bs-target=|#ret-${b.id}|,aria-controls=|ret-${b.id}|">
+                                            <i class="bi bi-x-lg"></i> Reddet
+                                        </button>
+                                        <form th:if="${b.status == 'REDDEDILDI'}" class="d-inline" method="post"
+                                              th:action="@{/turnuvalar/{id}/basvurular/{bid}/yeniden-degerlendir(id=${t.id},bid=${b.id})}">
+                                            <input type="hidden" name="durum" th:value="${filtre}">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                                <i class="bi bi-arrow-counterclockwise"></i> Yeniden değerlendir
+                                            </button>
+                                        </form>
+                                    </th:block>
+                                </td>
+                            </tr>
+                            <!-- Ret formu: gerekçe isteğe bağlı -->
+                            <tr th:if="${kararKapali == null and (b.status == 'BEKLEMEDE' or b.status == 'ONAYLANDI')}"
+                                class="collapse sl-ret-satiri" th:id="|ret-${b.id}|">
+                                <td colspan="5">
+                                    <form method="post" class="sl-form sl-satir-form"
+                                          th:action="@{/turnuvalar/{id}/basvurular/{bid}/reddet(id=${t.id},bid=${b.id})}">
+                                        <input type="hidden" name="durum" th:value="${filtre}">
+                                        <label th:for="|gerekce-${b.id}|" class="form-label mb-0 text-nowrap">Ret gerekçesi (isteğe bağlı)</label>
+                                        <input type="text" name="gerekce" th:id="|gerekce-${b.id}|" class="form-control"
+                                               maxlength="500" placeholder="Örn: Kadro listesi eksik">
+                                        <button type="submit" class="btn btn-danger text-nowrap">
+                                            <i class="bi bi-x-lg"></i> Reddet
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        </th:block>
+                        </tbody>
+                    </table>
                 </div>
             </section>
         </div>

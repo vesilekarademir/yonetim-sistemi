@@ -2,8 +2,10 @@ package com.sporligi.yonetimsistemi.controller;
 
 import com.sporligi.yonetimsistemi.dto.TurnuvaForm;
 import com.sporligi.yonetimsistemi.dto.TurnuvaOzeti;
+import com.sporligi.yonetimsistemi.entity.RegistrationStatus;
 import com.sporligi.yonetimsistemi.entity.Tournament;
 import com.sporligi.yonetimsistemi.service.BusinessRuleException;
+import com.sporligi.yonetimsistemi.service.RegistrationService;
 import com.sporligi.yonetimsistemi.service.TournamentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -31,9 +34,11 @@ public class TournamentController {
     private static final String FORM = "turnuva/form";
 
     private final TournamentService tournamentService;
+    private final RegistrationService registrationService;
 
-    public TournamentController(TournamentService tournamentService) {
+    public TournamentController(TournamentService tournamentService, RegistrationService registrationService) {
         this.tournamentService = tournamentService;
+        this.registrationService = registrationService;
     }
 
     @GetMapping
@@ -68,11 +73,20 @@ public class TournamentController {
 
     // ------------------------------------------------------------------ detay
 
+    /** durum: başvuru filtresi (BEKLEMEDE | ONAYLANDI | REDDEDILDI); yoksa veya tanınmıyorsa "Tümü". */
     @GetMapping("/{id}")
-    public String detay(@PathVariable Long id, Model model) {
-        TurnuvaOzeti ozet = tournamentService.ozet(id, LocalDate.now()).orElseThrow(() -> bulunamadi(id));
+    public String detay(@PathVariable Long id, @RequestParam(required = false) String durum, Model model) {
+        LocalDate bugun = LocalDate.now();
+        TurnuvaOzeti ozet = tournamentService.ozet(id, bugun).orElseThrow(() -> bulunamadi(id));
+        RegistrationStatus filtre = BasvuruController.durumFiltresi(durum);
         model.addAttribute("t", ozet);
         model.addAttribute("silmeEngeli", tournamentService.silmeEngeli(id).orElse(null));
+        model.addAttribute("filtre", filtre == null ? "" : filtre.name());
+        model.addAttribute("basvurular", registrationService.liste(id, filtre));
+        model.addAttribute("basvuruOzeti", registrationService.ozet(id));
+        model.addAttribute("basvurabilecekTakimlar", registrationService.basvurabilecekTakimlar(id));
+        model.addAttribute("basvuruKapali", registrationService.basvuruKapaliNedeni(id, bugun).orElse(null));
+        model.addAttribute("kararKapali", registrationService.kararKapaliNedeni(id).orElse(null));
         return "turnuva/detay";
     }
 

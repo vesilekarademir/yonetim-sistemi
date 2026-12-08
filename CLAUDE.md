@@ -44,21 +44,30 @@ Migration'lar:
 - `V2__schema_completion.sql`: transfer geçmişi, turnuva başvurusu, maç planlama, saha slotu, oyuncu istatistikleri
 - `V3__same_day_trigger.sql`: iş kuralı trigger'ları
 - `V4__tournament_name_unique.sql`: turnuva adı tekil, büyük-küçük harf farkı gözetilmez (`ux_tournaments_name`, `lower(name)` üzerinde)
+- `V5__registration_review.sql`: başvuru değerlendirmesi (`review_note`, `reviewed_at`, `ck_tournament_teams_review`) ve `trg_tournament_teams_rules` (SL004, SL005)
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
 - **Saha müsaitliği:** Aynı saha, aynı tarih ve saatte iptal edilmemiş tek maç alabilir (`ux_matches_venue_slot`, tam slot eşitliği).
 - **Kadro:** Aktif kayıt `left_at IS NULL` olan kayıttır. Bir oyuncunun tek aktif kaydı olabilir. `left_at` ayrılış günüdür ve o gün oyuncu artık takımda sayılmaz. Transfer şöyle yapılır: eski kaydın `left_at` değeri D olur, yeni kaydın `joined_at` değeri D olur.
 - **Turnuva başvurusu** (`RegistrationStatus` enum'u): `BEKLEMEDE`, `ONAYLANDI`, `REDDEDILDI`. Bir takım bir turnuvaya bir kez başvurabilir.
+  - Geçişler: BEKLEMEDE→ONAYLANDI/REDDEDILDI; ONAYLANDI→REDDEDILDI; REDDEDILDI→BEKLEMEDE (yeniden değerlendirme; gerekçe ve karar zamanı temizlenir). Tek yerde: `RegistrationService.GECISLER`, DB'de `fn_tournament_teams_rules`.
+  - Gerekçe (`review_note`, isteğe bağlı) yalnızca REDDEDILDI başvuruda; BEKLEMEDE başvuruda `reviewed_at` boştur.
+  - Turnuvada iptal edilmemiş maç varsa (fikstür oluşmuşsa) yeni başvuru alınmaz ve durum değiştirilemez. "Maçı olan onaylı takım reddedilemez" kuralı bunun özel hâlidir.
+  - Tamamlanmış turnuvaya (bitiş tarihi geçmiş) başvuru yapılamaz; kural bugünün tarihine bağlı olduğu için yalnızca serviste.
+  - Test verisinde başvurular maçlardan **önce** eklenmelidir; aksi halde trigger SL004 verir.
 - `player_match_stats.goals` futbolda gol, basketbol ve voleybolda sayı anlamına gelir. `rating` 1–10 arasıdır (NUMERIC(3,1) → `BigDecimal`).
 - **Trigger hata kodları** (servis bu kodları yakalayıp Türkçe mesaja çevirir):
   - `SL001`: Takım aynı turnuvada aynı gün ikinci maça çıkıyor. TASLAK maçlar tarih atandıkları anda kontrol edilir; tarihsiz ve IPTAL maçlar kontrol dışıdır.
   - `SL002`: İstatistik satırındaki takım o maçta oynamıyor.
   - `SL003`: Oyuncu maç tarihinde o takımın kadrosunda değil ya da maçın tarihi yok.
+  - `SL004`: Fikstürü oluşmuş turnuvada başvuru eklenmesi ya da durum değişikliği.
+  - `SL005`: Geçiş tablosunda olmayan başvuru durum değişikliği.
+  - Advisory lock anahtar alanları: 4242 takım (SL001), 4243 turnuva (başvurular; 6. adımdaki fikstür üretimi de bunu alır).
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
-- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar: `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
+- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar: `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
 - **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
-- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql`. Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (53 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -105,13 +114,13 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
 
 ## Mevcut durum ve yol haritası
 Güncel durum:
-- Şema V1–V4 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
+- Şema V1–V5 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım, saha ve turnuva adları tekildir (turnuvada büyük-küçük harf farkı gözetilmez).
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}`, `/{id}/duzenle`, `/{id}/sil`) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -145,8 +154,12 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Liste sorgusu: `TournamentRepository.turnuvaListesi(bugun)`, LEFT JOIN + `COUNT(DISTINCT …) FILTER` + GROUP BY. Durum (YAKLASAN / DEVAM_EDIYOR / TAMAMLANDI) SQL'de verilen güne göre hesaplanır.
   - Formda tarihler zorunludur; DB sütunları NULL olabilir. Düzenlemede tarih aralığı, iptal edilmemiş bir maçı dışarıda bırakacak şekilde daraltılamaz.
   - 99/99 test geçti (67 eski + `TurnuvaListesiTest` 6 + `TournamentServiceTest` 12 + `TurnuvaSayfaTest` 14).
-- [ ] 10. Turnuvaya başvuru ve kayıt: takım başvurusu ve onay/red (`RegistrationService`). Aynı takım ikinci kez başvuramaz (`uq_tournament_teams`). Turnuva detay ekranında başvuru listesi gösterilir.
+- [x] 10. Turnuvaya başvuru ve kayıt: takım başvurusu ve onay/red (`RegistrationService`). Aynı takım ikinci kez başvuramaz (`uq_tournament_teams`). Turnuva detay ekranında başvuru listesi gösterilir.
+  - V5: `review_note`, `reviewed_at`, `ck_tournament_teams_review`, `trg_tournament_teams_rules` (SL004/SL005, turnuva kilidi 4243). Seed'e karar zamanları ve bir ret gerekçesi eklendi.
+  - Detay sayfası: durum filtresi (sayılar `basvuruOzeti`: VALUES + LEFT JOIN + GROUP BY GROUPING SETS), başvuru ekleme (yalnızca başvurmamış takımlar), Onayla / Reddet (gerekçeli) / Yeniden değerlendir.
+  - 129/129 JUnit testi (`RegistrationServiceTest` 21, `BasvuruSayfaTest` 9) ve 53/53 psql kısıt testi geçti.
 - [ ] 6. Otomatik round-robin fikstür üretimi (servis + test): ONAYLANDI takımlardan TASLAK maçlar ve `round_no` üretilir; tek sayıda takımda her turda bir takım bay geçer. Mevcut maçı olan turnuvada üretim reddedilir.
+  - Üretim, transaction'ın başında `pg_advisory_xact_lock(4243, turnuvaId)` alır; onaylı takımlar bu kilitten sonra okunur. Böylece eşzamanlı bir onay/ret fikstüre yarım yansımaz.
 - [ ] 11. Fikstür ve planlama ekranı: "Fikstür oluştur" butonu (6. adım), maça saha, tarih ve saat atama formu, durum değiştirme. `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
 - [ ] 12. Maç sonucu girişi: `MatchResultService`.
   - Sonuç yalnızca PLANLANDI maça girilir; girilince maç OYNANDI olur. OYNANDI maçta skor düzeltilebilir.
@@ -165,6 +178,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
 - [ ] 20. Giriş ve roller: Spring Security, `users` tablosu ve BCrypt.
   - ADMIN tüm yönetimi yapar; REFEREE yalnızca sonuç ve istatistik girer; giriş yapmamış kullanıcı yalnızca okur.
   - Turnuva oluşturma, düzenleme ve silme yalnızca ADMIN içindir (9. adımda bu ekranlar herkese açık bırakıldı).
+  - Başvuru ekleme, onay, ret ve yeniden değerlendirme (`/turnuvalar/{id}/basvurular/…`) yalnızca ADMIN içindir (10. adımda herkese açık bırakıldı).
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
 - [ ] 21. README ve rapor.
   - README: kurulum, `DB_PASSWORD`, profiller ve testler.

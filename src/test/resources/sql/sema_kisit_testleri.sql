@@ -1,4 +1,4 @@
--- Adım 3 kısıt ve trigger testleri. Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
+-- Adım 3 ve 10 (V5) kısıt ve trigger testleri. Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
 BEGIN;
@@ -24,7 +24,8 @@ END $$;
 -- ---------------- Test verisi (sabit yüksek ID'ler, sequence'e dokunmaz) ----------------
 INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES
  (9001, 'T1 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),
- (9002, 'T2 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31');
+ (9002, 'T2 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),
+ (9003, 'T3 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31');  -- maçsız: başvurular açık (V5)
 INSERT INTO teams (id, name) VALUES (9001,'Test A'),(9002,'Test B'),(9003,'Test C'),(9004,'Test D'),(9005,'Test E');
 INSERT INTO venues (id, name) VALUES (9001,'Test Saha 1'),(9002,'Test Saha 2');
 INSERT INTO players (id, first_name, last_name) VALUES (9001,'P1','Test'),(9002,'P2','Test'),(9003,'P3','Test'),(9004,'P4','Test');
@@ -84,9 +85,9 @@ SELECT pg_temp.t(26,'Kadro','Transfer 1/2: P1 A''dan 20.12''de ayrılır',      
 SELECT pg_temp.t(27,'Kadro','Transfer 2/2: P1 B''ye 20.12''de katılır',               'OK', 'INSERT INTO team_players (team_id, player_id, jersey_number, joined_at) VALUES (9002, 9001, 10, ''2026-12-20'')');
 
 -- ---------------- Turnuva başvurusu ----------------
-SELECT pg_temp.t(28,'Başvuru','T1 için A başvurusu (varsayılan BEKLEMEDE)',          'OK', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9001, 9001)');
-SELECT pg_temp.t(29,'Başvuru','Aynı başvuru ikinci kez',                             'uq_tournament_teams', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9001, 9001)');
-SELECT pg_temp.t(30,'Başvuru','Geçersiz durum IPTAL',                                'ck_tournament_teams_status', 'INSERT INTO tournament_teams (tournament_id, team_id, status) VALUES (9001, 9002, ''IPTAL'')');
+SELECT pg_temp.t(28,'Başvuru','T3 için A başvurusu (varsayılan BEKLEMEDE)',          'OK', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9003, 9001)');
+SELECT pg_temp.t(29,'Başvuru','Aynı başvuru ikinci kez',                             'uq_tournament_teams', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9003, 9001)');
+SELECT pg_temp.t(30,'Başvuru','Geçersiz durum IPTAL',                                'ck_tournament_teams_status', 'INSERT INTO tournament_teams (tournament_id, team_id, status) VALUES (9003, 9002, ''IPTAL'')');
 
 -- ---------------- Oyuncu maç istatistikleri ----------------
 SELECT pg_temp.t(31,'İstatistik','P3, C adına M3 (10.12, C–D), puan 8.5',            'OK',    'INSERT INTO player_match_stats (match_id, player_id, team_id, goals, assists, rating) VALUES (9006, 9003, 9003, 2, 1, 8.5)');
@@ -99,6 +100,22 @@ SELECT pg_temp.t(37,'İstatistik','Tarihi olmayan TASLAK maça istatistik',     
 SELECT pg_temp.t(38,'İstatistik','Puan 11',                                           'ck_player_match_stats_rating', 'INSERT INTO player_match_stats (match_id, player_id, team_id, rating) VALUES (9005, 9003, 9003, 11)');
 SELECT pg_temp.t(39,'İstatistik','Negatif gol',                                       'ck_player_match_stats_goals',  'INSERT INTO player_match_stats (match_id, player_id, team_id, goals) VALUES (9005, 9003, 9003, -1)');
 SELECT pg_temp.t(40,'İstatistik','UPDATE: M3 istatistiğinin takımı D yapılır (P3 D''de değil)', 'SL003', 'UPDATE player_match_stats SET team_id = 9004 WHERE match_id = 9006 AND player_id = 9003');
+
+-- ---------------- Başvuru değerlendirme (V5: SL004, SL005, ck_tournament_teams_review) ----------------
+-- T1'de PLANLANDI maç var (fikstür oluşmuş); T3 maçsız. A'nın T3 başvurusu (28) BEKLEMEDE.
+SELECT pg_temp.t(41,'Başvuru V5','Fikstürü olan T1''e B başvurusu',                    'SL004', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9001, 9002)');
+SELECT pg_temp.t(42,'Başvuru V5','T3: A BEKLEMEDE → ONAYLANDI',                         'OK',    'UPDATE tournament_teams SET status = ''ONAYLANDI'', reviewed_at = now() WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(43,'Başvuru V5','T3: A ONAYLANDI → BEKLEMEDE (geçiş yok)',             'SL005', 'UPDATE tournament_teams SET status = ''BEKLEMEDE'', reviewed_at = NULL WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(44,'Başvuru V5','T3: A ONAYLANDI → REDDEDILDI (gerekçeli)',            'OK',    'UPDATE tournament_teams SET status = ''REDDEDILDI'', reviewed_at = now(), review_note = ''Eksik belge'' WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(45,'Başvuru V5','T3: A REDDEDILDI → ONAYLANDI (önce BEKLEMEDE olmalı)', 'SL005', 'UPDATE tournament_teams SET status = ''ONAYLANDI'', review_note = NULL WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(46,'Başvuru V5','T3: A → BEKLEMEDE ama gerekçe/karar zamanı kalıyor',   'ck_tournament_teams_review', 'UPDATE tournament_teams SET status = ''BEKLEMEDE'' WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(47,'Başvuru V5','T3: A REDDEDILDI → BEKLEMEDE (yeniden değerlendirme)', 'OK',    'UPDATE tournament_teams SET status = ''BEKLEMEDE'', reviewed_at = NULL, review_note = NULL WHERE tournament_id = 9003 AND team_id = 9001');
+SELECT pg_temp.t(48,'Başvuru V5','T3: ONAYLANDI başvuruda gerekçe',                     'ck_tournament_teams_review', 'INSERT INTO tournament_teams (tournament_id, team_id, status, reviewed_at, review_note) VALUES (9003, 9002, ''ONAYLANDI'', now(), ''olmaz'')');
+SELECT pg_temp.t(49,'Başvuru V5','T3: BEKLEMEDE başvuruda karar zamanı',                'ck_tournament_teams_review', 'INSERT INTO tournament_teams (tournament_id, team_id, reviewed_at) VALUES (9003, 9002, now())');
+SELECT pg_temp.t(50,'Başvuru V5','T3''e yalnızca IPTAL maç eklenir; C başvurusu açık',    'OK',    pg_temp.m(9050,9003,9004,9005,NULL,NULL,NULL,'IPTAL') || '; INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9003, 9003)');
+SELECT pg_temp.t(51,'Başvuru V5','T3''e TASLAK maç eklenir (fikstür oluştu)',            'OK',    pg_temp.m(9051,9003,9004,9005,NULL,NULL,NULL,'TASLAK'));
+SELECT pg_temp.t(52,'Başvuru V5','Fikstürden sonra T3''e D başvurusu',                  'SL004', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9003, 9004)');
+SELECT pg_temp.t(53,'Başvuru V5','Fikstürden sonra C BEKLEMEDE → ONAYLANDI',            'SL004', 'UPDATE tournament_teams SET status = ''ONAYLANDI'', reviewed_at = now() WHERE tournament_id = 9003 AND team_id = 9003');
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,
        CASE WHEN gercek = beklenen OR gercek LIKE beklenen || ' %' OR gercek LIKE '% ' || beklenen

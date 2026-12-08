@@ -26,6 +26,11 @@ public class DbErrorTranslator {
     static final String TURNUVA_TARIH_MESAJ = "Bitiş tarihi başlangıç tarihinden önce olamaz.";
     static final String TURNUVA_SPOR_MESAJ = "Spor türü futbol, basketbol veya voleybol olmalıdır.";
     static final String TURNUVA_MACI_VAR_MESAJ = "Turnuvanın maçı olduğu için silinemez.";
+    static final String SL004_MESAJ = "Fikstür oluşturulduğu için başvurular kapandı.";
+    static final String SL005_MESAJ = "Bu başvuru durumu değişikliği yapılamaz.";
+    static final String ZATEN_BASVURMUS_MESAJ = "Bu takım bu turnuvaya zaten başvurmuş.";
+    static final String BASVURU_KARAR_MESAJ =
+            "Başvuru kaydı tutarsız: bekleyen başvuruda karar bilgisi, onaylı başvuruda gerekçe olamaz.";
 
     /** Kısıt ihlali SQLState'leri: tekillik, CHECK, yabancı anahtar. */
     private static final Set<String> KISIT_IHLALI = Set.of("23505", "23514", "23503");
@@ -36,7 +41,9 @@ public class DbErrorTranslator {
             "ux_tournaments_name", TURNUVA_ADI_MESAJ,
             "ck_tournaments_dates", TURNUVA_TARIH_MESAJ,
             "ck_tournaments_sport_type", TURNUVA_SPOR_MESAJ,
-            "fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ);
+            "fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ,
+            "uq_tournament_teams", ZATEN_BASVURMUS_MESAJ,
+            "ck_tournament_teams_review", BASVURU_KARAR_MESAJ);
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {
@@ -52,6 +59,8 @@ public class DbErrorTranslator {
                     case "SL001": return Optional.of(new BusinessRuleException(SL001_MESAJ, error));
                     case "SL002": return Optional.of(new BusinessRuleException(SL002_MESAJ, error));
                     case "SL003": return Optional.of(new BusinessRuleException(SL003_MESAJ, error));
+                    case "SL004": return Optional.of(new BusinessRuleException(SL004_MESAJ, error));
+                    case "SL005": return Optional.of(new BusinessRuleException(SL005_MESAJ, error));
                     default:
                         if (KISIT_IHLALI.contains(state)) {
                             Optional<String> mesaj = kisitMesaji(constraintName, String.valueOf(sql.getMessage()));

@@ -52,6 +52,9 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     long countByTournamentId(Long tournamentId);
 
+    /** Turnuvada iptal edilmemiş maç var mı (fikstür oluşmuş mu)? DB tarafı: trg_tournament_teams_rules, SL004. */
+    boolean existsByTournamentIdAndStatusNot(Long tournamentId, com.sporligi.yonetimsistemi.entity.MatchStatus status);
+
     /**
      * Turnuvanın tarih aralığı daraltılırken: iptal edilmemiş, tarihli bir maç yeni aralığın dışında kalıyor mu?
      * (MatchService maç tarihini turnuva aralığında tutar; düzenleme bu kuralı bozmamalı.)

@@ -34,4 +34,12 @@ public class TournamentTeam {
     @Column(name = "applied_at", nullable = false)
     @Builder.Default
     private LocalDateTime appliedAt = LocalDateTime.now();
+
+    /** Ret gerekçesi (isteğe bağlı; yalnızca REDDEDILDI başvuruda, ck_tournament_teams_review). */
+    @Column(name = "review_note", length = 500)
+    private String reviewNote;
+
+    /** Karar (onay/ret) zamanı; BEKLEMEDE başvuruda boştur. */
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
 }

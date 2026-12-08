@@ -263,6 +263,106 @@ body.sl-body {
     background: #eceef2;
 }
 
+/* Başvuru durum rozetleri (beklemede / onaylandı / reddedildi) */
+.sl-basvuru-beklemede {
+    color: #7a4f01;
+    background: var(--sl-vurgu-soluk);
+}
+
+.sl-basvuru-onaylandi {
+    color: #0f5132;
+    background: var(--sl-basari-soluk);
+}
+
+.sl-basvuru-reddedildi {
+    color: #842029;
+    background: var(--sl-tehlike-soluk);
+}
+
+/* Karar bilgisi (tarih ve gerekçe) rozetin altında */
+.sl-karar {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--sl-metin-soluk);
+    display: flex;
+    flex-direction: column;
+}
+
+.sl-gerekce {
+    font-style: italic;
+    white-space: normal;
+}
+
+/* Durum filtresi: sayılı sekmeler */
+.sl-filtre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.sl-filtre a {
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-cizgi);
+    font-size: 0.82rem;
+    color: var(--sl-metin);
+    text-decoration: none;
+}
+
+.sl-filtre a span {
+    font-weight: 700;
+    margin-left: 0.2rem;
+    color: var(--sl-metin-soluk);
+}
+
+.sl-filtre a:hover {
+    border-color: var(--sl-vurgu);
+}
+
+.sl-filtre a.active {
+    background: var(--sl-ana);
+    border-color: var(--sl-ana);
+    color: #fff;
+}
+
+.sl-filtre a.active span {
+    color: var(--sl-vurgu);
+}
+
+/* Tek satırlık form (etiket + alan + buton); dar ekranda alt alta */
+.sl-satir-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.sl-satir-form .form-select,
+.sl-satir-form .form-control {
+    flex: 1 1 14rem;
+    width: auto;
+}
+
+.sl-basvuru-form {
+    border-bottom: 1px solid var(--sl-cizgi);
+}
+
+.sl-ret-satiri > td {
+    background: var(--sl-tehlike-soluk);
+}
+
+/* Bilgi kutusu (ör. başvurular kapalı) */
+.sl-bilgi {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.5rem;
+    background: var(--sl-ana-soluk);
+    color: var(--sl-ana);
+    font-size: 0.9rem;
+}
+
 /* Küçük sayı kutuları (kart altı, maç özeti) */
 .sl-mini-istatistikler {
     display: flex;

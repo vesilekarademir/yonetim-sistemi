@@ -155,10 +155,10 @@ class TurnuvaSayfaTest {
     // ------------------------------------------------------------------ detay
 
     @Test
-    @DisplayName("Detay: bilgiler, puan tablosu bağlantısı, başvuru boş durumu, maç özeti; silme pasif ve nedeni yazılı")
+    @DisplayName("Detay: bilgiler, puan tablosu bağlantısı, kapalı başvurular, maç özeti; silme pasif ve nedeni yazılı")
     void detayDolu() throws Exception {
         String html = html("/turnuvalar/{id}", dolu);
-        assertThat(html).contains("Dolu Lig", "/turnuva/" + dolu + "/puan-durumu", "Başvurular 10. adımda eklenecek",
+        assertThat(html).contains("Dolu Lig", "/turnuva/" + dolu + "/puan-durumu", "Fikstür oluşturulduğu için başvurular kapandı.",
                 "Maç Özeti", "1 / 1", "Turnuvanın maçları ve başvuruları olduğu için silinemez.");
         assertThat(html).containsPattern("<button[^>]*disabled[^>]*>\\s*<i class=\"bi bi-trash\"></i> Sil");
         assertThat(html).doesNotContain("/turnuvalar/" + dolu + "/sil");
@@ -168,7 +168,8 @@ class TurnuvaSayfaTest {
     @DisplayName("Detay: maçsız ve başvurusuz turnuvada silme butonu etkin")
     void detayBos() throws Exception {
         String html = html("/turnuvalar/{id}", bos);
-        assertThat(html).contains("Bos Kupa", "action=\"/turnuvalar/" + bos + "/sil\"", "Bu turnuvada henüz maç yok.");
+        assertThat(html).contains("Bos Kupa", "action=\"/turnuvalar/" + bos + "/sil\"", "Bu turnuvada henüz maç yok.",
+                "Bu turnuvaya henüz başvuru yok.", "Başvuru ekle");
         assertThat(html).doesNotContain("silinemez");
     }
 

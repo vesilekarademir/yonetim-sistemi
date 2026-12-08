@@ -176,3 +176,40 @@ Sıralama sırasıyla puana, averaja ve atılan gole göre büyükten küçüğe
   - 99/99 test geçti: 67 eski, `TurnuvaListesiTest` 6, `TournamentServiceTest` 12, `TurnuvaSayfaTest` 14.
   - Dev seed ile liste doğru çıktı: futbolda 8 onaylı takım ve 20/27 maç (27 = 20 oynanan + 3 planlı + 4 taslak; 1 iptal hariç), basketbolda 4 ve 4/4, voleybolda 0 ve 0/0 (Yaklaşan).
   - Tarayıcıda (masaüstü ve mobil) şunlar denendi: büyük-küçük harf farklı aynı ad (formun üstünde hata), oluşturma (yeni id 4, duplicate key yok), ters tarihle düzenleme (alan hatası), düzeltilmiş düzenleme ve silme.
+
+## Adım 10: Turnuvaya başvuru ve onay/red
+
+**Başvuru durum geçiş tablosu** (`RegistrationService.GECISLER`, DB'de `fn_tournament_teams_rules`):
+
+| Mevcut durum | İzin verilen hedef | Arayüz | Not |
+|---|---|---|---|
+| BEKLEMEDE | ONAYLANDI | Onayla | Karar zamanı yazılır |
+| BEKLEMEDE | REDDEDILDI | Reddet | Gerekçe isteğe bağlı (en fazla 500 karakter) |
+| ONAYLANDI | REDDEDILDI | Reddet | Yalnızca fikstür yokken |
+| REDDEDILDI | BEKLEMEDE | Yeniden değerlendir | Gerekçe ve karar zamanı temizlenir |
+| Diğer tüm geçişler | — | — | Serviste Türkçe hata, DB'de SL005 |
+
+Fikstür oluşmuş turnuvada (iptal edilmemiş maç varsa) tablodaki hiçbir geçiş yapılamaz ve yeni başvuru alınmaz (SL004).
+
+- **Neden REDDEDILDI → ONAYLANDI doğrudan yok?** Ret kararı geri alınacaksa başvuru önce "beklemede" durumuna döner; böylece onay her zaman bekleyen bir başvuruya verilir ve karar geçmişi tutarlı kalır. Yeniden değerlendirmede eski gerekçe silinir; ayrı bir karar geçmişi tablosu tutulmadı (kapsam dışı, kullanıcıyla kararlaştırıldı).
+- **Fikstür oluşunca başvurular kapanır.** Puan tablosu ve fikstür ONAYLANDI takımlara dayanır. Fikstürden sonra takım eklenmesi veya çıkarılması maçları olmayan veya eksik takımlı bir lig üretirdi.
+  - "Maçı olan onaylı takım reddedilemez" kuralı bu kuralın özel hâlidir. Takımın iptal edilmemiş maçı varsa turnuvada fikstür vardır ve hiçbir başvuru değişemez. Bu yüzden ayrı bir kontrol yazılmadı; test bunu gösterir.
+  - Yalnızca iptal edilmiş maç varsa başvurular açıktır. Reddedilen takımın iptal maçı yeniden planlanamaz, çünkü MatchService ONAYLANDI şartını arar.
+- **Kurallar hem serviste hem DB'de:**
+  - Servis anlaşılır Türkçe mesaj için önce kontrol eder.
+  - DB'de `trg_tournament_teams_rules` (SL004 fikstür, SL005 geçiş), `ck_tournament_teams_review` (bekleyen başvuruda karar bilgisi, onaylı başvuruda gerekçe olamaz) ve mevcut `uq_tournament_teams` vardır. Servis atlansa da veri tutarlı kalır.
+  - Trigger, turnuva için `pg_advisory_xact_lock(4243, turnuva_id)` alır. Bu, V3'teki 4242 takım alanından ayrıdır. 6. adımdaki fikstür üretimi aynı kilidi alacak; böylece onay ile fikstür üretimi aynı anda yürüyemez.
+  - **"Tamamlanmış turnuvaya başvuru yok" kuralı yalnızca serviste.** Kural bugünün tarihine bağlı. DB'de olsaydı aynı satır (ör. seed yeniden yüklenirken) bir gün geçerli, ertesi gün hatalı olurdu.
+- **Sorgular (native SQL):**
+  - `basvuruListesi`: `teams` ile JOIN; filtre `CAST(:durum AS VARCHAR) IS NULL OR …` ile isteğe bağlı.
+  - `basvuruOzeti`: üç durum sabit bir `VALUES` listesinden gelir ve başvurulara LEFT JOIN ile bağlanır; böylece başvurusu olmayan durum 0 ile döner. `GROUP BY GROUPING SETS ((durum), ())` toplam satırını da SQL'de üretir; Java'da toplama yapılmaz.
+  - `basvurmamisTakimlar`: `NOT EXISTS` ile bu turnuvaya başvurmamış takımları, Türkçe alfabe sırasıyla getirir.
+  - Puan tablosu ve turnuva listesindeki "onaylı takım" sayısı için yeni bir şey gerekmedi; ikisi de ONAYLANDI satırlarını her istekte canlı sorguluyor. Onaylanan takım LEFT JOIN sayesinde puan tablosunda 0'larla görünür (testle doğrulandı).
+- **Şema ve veri:**
+  - V5 mevcut kararlara `reviewed_at = applied_at` yazar (veri silmez).
+  - Seed'e karar zamanları ve bir ret gerekçesi eklendi; seed değiştiği için dev veritabanı ilk açılışta yeniden yüklendi.
+  - Test verisinde başvurular maçlardan önce eklenir. psql testlerindeki başvuru senaryoları bu yüzden maçsız T3 turnuvasına taşındı.
+- **Test sonuçları:**
+  - JUnit: 129/129 geçti; yeni testler `RegistrationServiceTest` 21, `BasvuruSayfaTest` 9.
+  - psql: 53/53 kısıt testi geçti; 13'ü yeni (SL004, SL005, `ck_tournament_teams_review`, yalnızca iptal maçla açık kalma).
+  - Tarayıcı (dev seed): Voleybolda Ege Kaplanları ve Mühendislik Yıldızları onaylandı. İkisi puan tablosunda 0'larla göründü ve listede onaylı takım sayısı 2 oldu. İİBF Şimşekleri yeniden değerlendirmeye alındı (gerekçesi temizlendi). Basketbolda "Fikstür oluşturulduğu için başvurular kapandı" mesajı gösterildi.
