@@ -293,3 +293,33 @@ SELECT tur.round_no AS "roundNo",                         -- (1)
   - Çift devre fikstür oluştu: 6 tur, 6 maç, her turda bir bay; her takım iki kez bay geçti ve 4–6. turlar 1–3'ün ters hâli çıktı.
   - Ardından detayda "başvurular kapandı" mesajı ve yeniden oluşturma seçeneği göründü.
   - Futbol fikstüründe skorlar, saha/tarih ve durum rozetleri doğru göründü; yeniden oluşturma kilitliydi.
+
+## Adım 11: Fikstür planlama ekranı, aynı tur (SL006) ve saha-spor uyumu (SL007)
+
+**Veritabanı (V6, V7):**
+- **V6 `trg_matches_same_round` (SL006):** Bir takım aynı turnuvada aynı turda (`round_no`) iptal edilmemiş ikinci maça çıkamaz. 6. adımda bu kuralı yalnızca round-robin algoritması garanti ediyordu; elle takım değiştirme ve iptal edilen maçı geri alma geldiği için DB'ye taşındı. Trigger, V3'teki gibi iki takım için 4242 kilidini (önce küçük id) alır; IPTAL maçlar kontrol dışıdır. Migration önce mevcut veride ihlal var mı diye bakar (`GROUP BY … HAVING count(*) > 1`) ve varsa açık bir hatayla durur.
+- **V7 `venue_sports` + `trg_matches_venue_sport` (SL007):** Saha-spor uyumu için ayrı tablo seçildi (kullanıcı kararı, seçenek A). Bir saha birden çok spora uygun olabilir (Kapalı Spor Salonu: basketbol + voleybol); bu çok değerli bir özellik olduğu için sütun yerine N:N tablo (1NF). Mevcut veri, sahaların iptal edilmemiş maçlarda ağırladığı sporlardan doldurulur. Kural serviste de var; trigger servisi atlayan yazımlara karşı güvencedir.
+- Trigger sırası alfabetiktir (`same_day` → `same_round` → `venue_sport`); servis de aynı sırayla denetler (SL001 → SL006), böylece kullanıcı DB'den ve servisten aynı mesajı alır.
+
+**Elle planlama (`/turnuva/{tid}/fikstur/mac/{macId}/planla`):**
+- `MatchService.planla` kullanılır (5. adımın geçişleri: TASLAK/IPTAL → PLANLANDI, PLANLANDI değişikliği; OYNANDI kilitli). Saha listesi yalnızca spora uygun sahalardır (`VenueRepository.uygunSahalar`, JOIN `venue_sports`).
+- Kural ihlalinde (SL001, saha dolu, tarih aralığı, SL006, SL007, eksik bilgi) form 200 ile yeniden çizilir; mesaj formun üstünde, girilen değerler korunur. "Dolu saatleri göster" (GET) seçilen sahanın o günkü dolu saatlerini (tüm turnuvalar) ve turnuvanın o günkü maçlarını JOIN'li native SQL ile listeler; hatanın nedeni böylece ekranda görülür.
+- **Elle planlamada turnuva kilidi alınmaz.** 5. adımda farklı takımların planlamaları birbirini beklemesin diye kilit yalnızca takım bazındaydı (4242); doğruluk trigger'lar ve `ux_matches_venue_slot` ile sağlanıyor. Turnuva kilidi denenince eşzamanlılık testi bu özelliğin bozulduğunu gösterdi ve geri alındı.
+- Başka turnuvanın maçı adres değiştirilerek açılamaz (404).
+
+**Otomatik toplu planlama (`OtomatikPlanlayici` + `PlanlamaService`):**
+- Girdi: başlangıç tarihi, maç günleri, saat dilimleri, sahalar. Yalnızca TASLAK maçlar planlanır; bitiş tarihi turnuvanın bitişidir.
+- Algoritma (saf Java, DB'siz test edilir): turlar sırayla yerleşir; her tur, önceki turların (mevcut planlı maçlar dahil) son gününden sonraki ilk maç gününde başlar; güne sığmayan maç sonraki maç gününe kayar. Her maç için saat, sonra saha sırasıyla ilk uygun slot seçilir: saha boş olmalı (tüm turnuvalar) ve iki takımın da o gün bu turnuvada maçı olmamalı (SL001). Dolu slotlar ve takım günleri DB'den native SQL ile okunur (`doluSlotlar`, `takimGunleri` UNION).
+- Sığmazsa "Fikstür turnuva bitiş tarihine (…) sığmıyor: N / M maç yerleştirilemedi." hatası verilir; hiçbir şey kaydedilmez (önizleme zaten yazmaz).
+- **Önizleme → kayıt:** Önizleme yalnızca okur; atamalar gizli alanlarla (`macId|tarih|saat|sahaId`) kayda gelir. Kayıt tek transaction'da, önce turnuva kilidi (4243) alınarak yapılır; atamalar turnuvanın *şu anki* TASLAK maçlarının tamamını kapsamalı ve her biri `MatchService.planla`'nın tüm kurallarından geçmelidir. Biri bile geçmezse tamamı geri alınır ve "Önizlemeden sonra fikstür değişti; önizlemeyi yenileyin." mesajı gösterilir. Yeniden hesaplamak yerine önizlenen planın kaydedilmesi, kullanıcının gördüğüyle kaydedilenin aynı olmasını garanti eder.
+
+**Fikstür sayfası:**
+- İlerleme: `planlamaOzeti` tek satırda `COUNT(*) FILTER` ile ("27 maçtan 23'ü planlandı", iptal maçlar toplama girmez; Türkçe iyelik eki sayının okunuşuna göre).
+- Durum filtresi sayıları: dört durum `VALUES` listesinden gelir, maçlara `LEFT JOIN` edilir (maçı olmayan durum 0), `GROUPING SETS` toplamı verir. Tur seçimi ve tur başlığındaki tarihler `turBilgileri` (GROUP BY round_no, `MIN/MAX … FILTER`) sorgusundandır. Filtreler SQL'de uygulanır (`CAST(:p AS …) IS NULL OR …`).
+- Her maçta duruma göre Planla / Değiştir / Yeniden planla ve İptal et (onaylı POST).
+
+**Test sonuçları:**
+- JUnit: 258/258 geçti (207 eski + 51 yeni): `OtomatikPlanlayiciTest` 18 (sığar, taşma, dolu slot, SL001, tur sırası, sığmıyor, değişmezler 7 boyutta), `PlanlamaServiceTest` 13 (önizleme/kayıt, sığmıyor, kısmen planlı, önizleme eskidi + tam geri alma, girdi hataları, 4243 kilidinde bekleme), `MatchServiceTest` +5 (SL006, SL007, tarih mesajı), `TriggerHataCevirisiTest` +3 (SL006 INSERT/UPDATE, SL007), `PlanlamaSayfaTest` 12 (MockMvc: filtreler, her hata mesajı, değiştir/iptal/yeniden planla, OYNANDI, 404, otomatik akış).
+- Mevcut testlerde değişiklik: test yardımcıları her maçı yeni bir tura yazıyor (SL006'ya istemeden takılmasın); test sahaları her spora uygun.
+- psql: 69/69 (53 eski + SL006 9 senaryo + SL007 7 senaryo). `m()` yardımcısında varsayılan tur artık maç id'si.
+- Tarayıcı (dev seed, mobil ve masaüstü): voleybolda üç takım onaylanıp çift devre fikstür üretildi; otomatik planlama (Cmt/Paz, 14:00/16:00, Kapalı Spor Salonu) 06–07, 13–14, 20–21 Mart 2027 önizledi ve kaydetti. Futbolun 7. turu 19.12.2026'ya elle planlandı (27/27). Dolu slot denemesinde "Saha bu tarih ve saatte dolu.", 12.12'ye alma denemesinde SL001 mesajı ve o günün maçları göründü; Kapalı Spor Salonu futbol formunda listelenmedi.

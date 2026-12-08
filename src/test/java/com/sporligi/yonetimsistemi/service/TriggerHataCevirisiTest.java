@@ -94,6 +94,55 @@ class TriggerHataCevirisiTest extends VeritabaniTestiTemel {
                 .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SAHA_DOLU_MESAJ));
     }
 
+    private long taslakEkle(long turnuva, int tur, long ev, long dep) {
+        return jdbc.queryForObject("""
+                INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, status)
+                VALUES (?, ?, ?, ?, 'TASLAK') RETURNING id""", Long.class, turnuva, tur, ev, dep);
+    }
+
+    @Test
+    @DisplayName("SL006 – INSERT: takım aynı turnuvada aynı turda ikinci maça çıkıyor (TASLAK bile)")
+    void sl006Insert() {
+        taslakEkle(LIG, 1, A, B);
+        assertThat(cevir(() -> taslakEkle(LIG, 1, C, B)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL006_MESAJ));
+        assertThat(macSayisi()).isEqualTo(1);
+        // Başka tur, başka turnuva ve aynı turda farklı takımlar serbest
+        taslakEkle(LIG, 2, C, B);
+        taslakEkle(KUPA, 1, A, B);
+        taslakEkle(LIG, 1, C, D);
+        assertThat(macSayisi()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("SL006 – UPDATE: tur değiştirilerek dolu tura taşınıyor; IPTAL maç kural dışı, geri alınınca denetlenir")
+    void sl006Update() {
+        taslakEkle(LIG, 1, A, B);
+        long ac = taslakEkle(LIG, 2, A, C);
+        assertThat(cevir(() -> jdbc.update("UPDATE matches SET round_no = 1 WHERE id = ?", ac)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL006_MESAJ));
+
+        long iptal = jdbc.queryForObject("""
+                INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, status)
+                VALUES (1, 1, 1, 4, 'IPTAL') RETURNING id""", Long.class);     // A aynı turda ama IPTAL: serbest
+        assertThat(cevir(() -> jdbc.update("UPDATE matches SET status = 'TASLAK' WHERE id = ?", iptal)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL006_MESAJ));
+        assertThat(durum(iptal)).isEqualTo("IPTAL");
+    }
+
+    @Test
+    @DisplayName("SL007: saha turnuvanın spor türüne uygun değil (INSERT ve UPDATE)")
+    void sl007() {
+        jdbc.update("DELETE FROM venue_sports WHERE venue_id = 2 AND sport_type = 'FUTBOL'");
+        assertThat(cevir(() -> planliMacEkleSql(LIG, A, B, SAHA2, GUN, SAAT14)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL007_MESAJ));
+        long mac = planliMacEkleSql(LIG, A, B, SAHA1, GUN, SAAT14);
+        assertThat(cevir(() -> jdbc.update("UPDATE matches SET venue_id = 2 WHERE id = ?", mac)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL007_MESAJ));
+        // TASLAK maçta saha yok: kural dışı
+        taslakEkle(LIG, 50, C, D);
+    }
+
     @Test
     @DisplayName("Tanınmayan DB hatası çevrilmez (ör. ck_matches_teams_differ)")
     void taninmayanHata() {

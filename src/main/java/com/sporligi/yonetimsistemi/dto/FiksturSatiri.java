@@ -17,6 +17,8 @@ public interface FiksturSatiri {
     /** TASLAK | PLANLANDI | OYNANDI | IPTAL */
     String getStatus();
 
+    Long getVenueId();
+
     String getVenueName();
 
     LocalDate getMatchDate();

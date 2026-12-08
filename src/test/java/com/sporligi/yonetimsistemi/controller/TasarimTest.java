@@ -48,6 +48,7 @@ class TasarimTest {
                     RESTART IDENTITY CASCADE""");
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B'), ('Takim C')");
         jdbc.update("INSERT INTO venues (name, capacity) VALUES ('Saha 1', 100)");
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL'), (1, 'BASKETBOL'), (1, 'VOLEYBOL')");
         turnuvaId = jdbc.queryForObject("""
                 INSERT INTO tournaments (name, sport_type, start_date, end_date)
                 VALUES ('Tasarim Ligi', 'FUTBOL', CURRENT_DATE - 30, CURRENT_DATE + 30) RETURNING id""", Long.class);
@@ -58,8 +59,9 @@ class TasarimTest {
     private void oynanmisMac(long ev, long dep, int evSkor, int depSkor, int gunOnce) {
         long id = jdbc.queryForObject("""
                 INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, venue_id, match_date, match_time, status)
-                VALUES (?, 1, ?, ?, 1, CURRENT_DATE - ?, '14:00', 'OYNANDI') RETURNING id""",
-                Long.class, turnuvaId, ev, dep, gunOnce);
+                SELECT ?, COALESCE(MAX(round_no), 0) + 1, ?, ?, 1, CURRENT_DATE - ?, '14:00', 'OYNANDI'
+                  FROM matches WHERE tournament_id = ? RETURNING id""",
+                Long.class, turnuvaId, ev, dep, gunOnce, turnuvaId);
         jdbc.update("INSERT INTO match_results (match_id, home_score, away_score) VALUES (?, ?, ?)", id, evSkor, depSkor);
     }
 

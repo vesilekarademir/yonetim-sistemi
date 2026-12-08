@@ -251,6 +251,64 @@ class MatchServiceTest extends VeritabaniTestiTemel {
         }
     }
 
+    // ------------------------------------------------------------------ aynı tur (SL006) ve saha-spor (SL007)
+
+    @Nested
+    @DisplayName("Aynı tur ve saha-spor uyumu")
+    class TurVeSaha {
+
+        @Test
+        @DisplayName("Fikstüre aynı turda ikinci maç eklenemez (servis, SL006 mesajı)")
+        void ayniTurFiksture() {
+            service.fikstureEkle(LIG, A, B, 1);
+            assertThatThrownBy(() -> service.fikstureEkle(LIG, C, A, 1))
+                    .isInstanceOf(BusinessRuleException.class).hasMessage(DbErrorTranslator.SL006_MESAJ);
+            service.fikstureEkle(LIG, C, D, 1);                           // farklı takımlar serbest
+            service.fikstureEkle(LIG, C, A, 2);                           // farklı tur serbest
+            assertThat(macSayisi()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("TASLAK maçın takımları değişirken aynı tur kuralı denetlenir")
+        void takimDegisimindeAyniTur() {
+            service.fikstureEkle(LIG, A, B, 1);
+            long cd = service.fikstureEkle(LIG, C, D, 1).getId();
+            assertThatThrownBy(() -> service.takimlariDegistir(cd, C, A))
+                    .isInstanceOf(BusinessRuleException.class).hasMessage(DbErrorTranslator.SL006_MESAJ);
+            assertThat(jdbc.queryForObject("SELECT away_team_id FROM matches WHERE id = ?", Long.class, cd)).isEqualTo(D);
+        }
+
+        @Test
+        @DisplayName("İptal maç geri planlanırken aynı turdaki yeni maç engeller")
+        void iptalGeriPlanlamaAyniTur() {
+            long ab = maciDurumaGetir(MatchStatus.IPTAL);                 // tur 1, A–B iptal
+            long ac = service.fikstureEkle(LIG, A, C, 1).getId();         // iptal maç sayılmaz: serbest
+            service.planla(ac, SAHA2, GUN.plusDays(1), SAAT14);
+            assertThatThrownBy(() -> service.planla(ab, SAHA1, GUN.plusDays(2), SAAT14))
+                    .isInstanceOf(BusinessRuleException.class).hasMessage(DbErrorTranslator.SL006_MESAJ);
+            assertThat(durum(ab)).isEqualTo("IPTAL");
+        }
+
+        @Test
+        @DisplayName("Spor türüne uygun olmayan saha seçilemez (servis, SL007 mesajı)")
+        void sahaSporUyumu() {
+            jdbc.update("DELETE FROM venue_sports WHERE venue_id = 2 AND sport_type = 'FUTBOL'");
+            long id = service.fikstureEkle(LIG, A, B, 1).getId();
+            assertThatThrownBy(() -> service.planla(id, SAHA2, GUN, SAAT14))
+                    .isInstanceOf(BusinessRuleException.class).hasMessage(DbErrorTranslator.SL007_MESAJ);
+            service.planla(id, SAHA1, GUN, SAAT14);
+            assertThat(durum(id)).isEqualTo("PLANLANDI");
+        }
+
+        @Test
+        @DisplayName("Tarih aralığı mesajı gg.aa.yyyy biçimindedir")
+        void tarihMesajiBicimi() {
+            long id = service.fikstureEkle(LIG, A, B, 1).getId();
+            assertThatThrownBy(() -> service.planla(id, SAHA1, LocalDate.of(2027, 2, 1), SAAT14))
+                    .hasMessage("Maç tarihi (01.02.2027) turnuva tarihleri (01.01.2027 – 31.01.2027) dışında.");
+        }
+    }
+
     // ------------------------------------------------------------------ OYNANDI kilidi
 
     @Nested

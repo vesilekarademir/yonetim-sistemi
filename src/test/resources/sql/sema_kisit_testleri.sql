@@ -1,4 +1,5 @@
--- Adım 3 ve 10 (V5) kısıt ve trigger testleri. Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
+-- Adım 3, 10 (V5) ve 11 (V6 aynı tur SL006, V7 saha-spor SL007) kısıt ve trigger testleri.
+-- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
 BEGIN;
@@ -25,9 +26,13 @@ END $$;
 INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES
  (9001, 'T1 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),
  (9002, 'T2 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),
- (9003, 'T3 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31');  -- maçsız: başvurular açık (V5)
+ (9003, 'T3 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),  -- maçsız: başvurular açık (V5)
+ (9004, 'T4 Test Turnuvası', 'FUTBOL', '2026-12-01', '2026-12-31'),  -- aynı tur (V6)
+ (9005, 'T5 Test Turnuvası', 'BASKETBOL', '2026-12-01', '2026-12-31'); -- saha-spor (V7)
 INSERT INTO teams (id, name) VALUES (9001,'Test A'),(9002,'Test B'),(9003,'Test C'),(9004,'Test D'),(9005,'Test E');
 INSERT INTO venues (id, name) VALUES (9001,'Test Saha 1'),(9002,'Test Saha 2');
+-- V7: test sahaları futbola uygun (basketbol uygunluğu senaryo 64'te eklenir)
+INSERT INTO venue_sports (venue_id, sport_type) VALUES (9001, 'FUTBOL'), (9002, 'FUTBOL');
 INSERT INTO players (id, first_name, last_name) VALUES (9001,'P1','Test'),(9002,'P2','Test'),(9003,'P3','Test'),(9004,'P4','Test');
 -- P1: A'da aktif (#10). P2: B'de aktif. P3: 05.12'ye kadar A'da, 05.12'den beri C'de (#7).
 INSERT INTO team_players (id, team_id, player_id, jersey_number, joined_at, left_at) VALUES
@@ -39,12 +44,12 @@ INSERT INTO team_players (id, team_id, player_id, jersey_number, joined_at, left
 INSERT INTO matches (id, tournament_id, home_team_id, away_team_id, venue_id, match_date, match_time, status, round_no)
 VALUES (9001, 9001, 9001, 9002, 9001, '2026-12-10', '15:00', 'PLANLANDI', 1);
 
--- Kısaltma: maç ekleme SQL'i
-CREATE FUNCTION pg_temp.m(p_id int, p_t int, p_h int, p_a int, p_v int, p_d text, p_time text, p_s text, p_r int DEFAULT 1)
+-- Kısaltma: maç ekleme SQL'i. Tur verilmezse maç id'si tur olur (her maç ayrı turda; V6'ya istemeden takılmaz).
+CREATE FUNCTION pg_temp.m(p_id int, p_t int, p_h int, p_a int, p_v int, p_d text, p_time text, p_s text, p_r int DEFAULT NULL)
 RETURNS text LANGUAGE sql AS $$
   SELECT format('INSERT INTO matches (id, tournament_id, home_team_id, away_team_id, venue_id, match_date, match_time, status, round_no) VALUES (%s,%s,%s,%s,%s,%s,%s,%L,%s)',
                 p_id, p_t, p_h, p_a, coalesce(p_v::text,'NULL'),
-                coalesce(quote_literal(p_d),'NULL'), coalesce(quote_literal(p_time),'NULL'), p_s, p_r)
+                coalesce(quote_literal(p_d),'NULL'), coalesce(quote_literal(p_time),'NULL'), p_s, coalesce(p_r, p_id))
 $$;
 
 -- ---------------- Aynı gün trigger'ı: INSERT ----------------
@@ -116,6 +121,28 @@ SELECT pg_temp.t(50,'Başvuru V5','T3''e yalnızca IPTAL maç eklenir; C başvur
 SELECT pg_temp.t(51,'Başvuru V5','T3''e TASLAK maç eklenir (fikstür oluştu)',            'OK',    pg_temp.m(9051,9003,9004,9005,NULL,NULL,NULL,'TASLAK'));
 SELECT pg_temp.t(52,'Başvuru V5','Fikstürden sonra T3''e D başvurusu',                  'SL004', 'INSERT INTO tournament_teams (tournament_id, team_id) VALUES (9003, 9004)');
 SELECT pg_temp.t(53,'Başvuru V5','Fikstürden sonra C BEKLEMEDE → ONAYLANDI',            'SL004', 'UPDATE tournament_teams SET status = ''ONAYLANDI'', reviewed_at = now() WHERE tournament_id = 9003 AND team_id = 9003');
+
+-- ---------------- Aynı tur (V6: SL006) ----------------
+-- T4: maçlar TASLAK (tarihsiz); kural tarihten bağımsız, yalnızca turnuva + tur + takım.
+SELECT pg_temp.t(54,'Aynı tur V6','T4: A–B tur 1 (TASLAK)',                              'OK',    pg_temp.m(9054,9004,9001,9002,NULL,NULL,NULL,'TASLAK',1));
+SELECT pg_temp.t(55,'Aynı tur V6','T4: C–A tur 1 (A turda ikinci maç)',                   'SL006', pg_temp.m(9055,9004,9003,9001,NULL,NULL,NULL,'TASLAK',1));
+SELECT pg_temp.t(56,'Aynı tur V6','T4: C–D tur 1 (ortak takım yok)',                      'OK',    pg_temp.m(9056,9004,9003,9004,NULL,NULL,NULL,'TASLAK',1));
+SELECT pg_temp.t(57,'Aynı tur V6','T4: A–C tur 2',                                        'OK',    pg_temp.m(9057,9004,9001,9003,NULL,NULL,NULL,'TASLAK',2));
+SELECT pg_temp.t(58,'Aynı tur V6','UPDATE: A–C tur 2''den tur 1''e taşınır',               'SL006', 'UPDATE matches SET round_no = 1 WHERE id = 9057');
+SELECT pg_temp.t(59,'Aynı tur V6','UPDATE: C–D''nin deplasmanı B yapılır (B tur 1''de)',  'SL006', 'UPDATE matches SET away_team_id = 9002 WHERE id = 9056');
+SELECT pg_temp.t(60,'Aynı tur V6','IPTAL maç aynı turda serbest: T4, A–D tur 1 IPTAL',    'OK',    pg_temp.m(9060,9004,9001,9004,NULL,NULL,NULL,'IPTAL',1));
+SELECT pg_temp.t(61,'Aynı tur V6','IPTAL → TASLAK geri alınır (A ve D tur 1''de dolu)',    'SL006', 'UPDATE matches SET status = ''TASLAK'' WHERE id = 9060');
+SELECT pg_temp.t(62,'Aynı tur V6','Başka turnuvada aynı tur serbest: T2, A–B tur 1',      'OK',    pg_temp.m(9062,9002,9001,9002,NULL,NULL,NULL,'TASLAK',1));
+
+-- ---------------- Saha-spor uyumu (V7: SL007) ----------------
+-- T5 basketbol; test sahaları yalnızca futbola uygun.
+SELECT pg_temp.t(63,'Saha-spor V7','T5 (basketbol) maçı futbol sahasında',                'SL007', pg_temp.m(9063,9005,9001,9002,9001,'2026-12-20','15:00','PLANLANDI'));
+SELECT pg_temp.t(64,'Saha-spor V7','Saha 2 basketbola da uygun yapılır; aynı maç Saha 2''de', 'OK', 'INSERT INTO venue_sports VALUES (9002, ''BASKETBOL''); ' || pg_temp.m(9064,9005,9001,9002,9002,'2026-12-20','15:00','PLANLANDI'));
+SELECT pg_temp.t(65,'Saha-spor V7','UPDATE: maçın sahası Saha 1 yapılır',                 'SL007', 'UPDATE matches SET venue_id = 9001 WHERE id = 9064');
+SELECT pg_temp.t(66,'Saha-spor V7','Sahasız TASLAK maç kontrol dışı',                     'OK',    pg_temp.m(9066,9005,9003,9004,NULL,NULL,NULL,'TASLAK'));
+SELECT pg_temp.t(67,'Saha-spor V7','IPTAL maçta uygunsuz saha kontrol dışı',              'OK',    pg_temp.m(9067,9005,9003,9004,9001,'2026-12-21','15:00','IPTAL'));
+SELECT pg_temp.t(68,'Saha-spor V7','IPTAL → PLANLANDI uygunsuz sahayla',                  'SL007', 'UPDATE matches SET status = ''PLANLANDI'' WHERE id = 9067');
+SELECT pg_temp.t(69,'Saha-spor V7','Geçersiz spor türü TENIS',                            'ck_venue_sports_sport_type', 'INSERT INTO venue_sports VALUES (9001, ''TENIS'')');
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,
        CASE WHEN gercek = beklenen OR gercek LIKE beklenen || ' %' OR gercek LIKE '% ' || beklenen

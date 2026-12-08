@@ -8,7 +8,7 @@
 <main>
     <div class="sl-sayfa-baslik">
         <h1>Fikstür</h1>
-        <p>Turnuva maçları tur tur; saha ve tarih atanmamış maçlar taslak olarak görünür</p>
+        <p>Turnuva maçları tur tur; taslak maçlara saha, tarih ve saat atanarak planlanır</p>
     </div>
 
     <div class="sl-kart sl-bos" th:if="${seciliTurnuva == null}">
@@ -16,7 +16,8 @@
         Gösterilecek turnuva yok.
     </div>
 
-    <th:block th:if="${seciliTurnuva != null}">
+    <th:block th:if="${seciliTurnuva != null}"
+              th:with="fiksturVar=${ozet != null and (ozet.toplam + ozet.iptal) > 0}">
         <section class="sl-kart mb-3">
             <div class="sl-kart-baslik">
                 <div>
@@ -25,8 +26,8 @@
                         <h2><a class="sl-baslik-link" th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})}"
                                th:text="${seciliTurnuva.name}" title="Turnuva detayı">Turnuva</a></h2>
                     </div>
-                    <div class="sl-aciklama" th:unless="${#lists.isEmpty(turlar)}"
-                         th:text="|${#lists.size(turlar)} tur · ${#aggregates.sum(turlar.![maclar.size()])} maç|">6 tur · 6 maç</div>
+                    <div class="sl-aciklama" th:if="${fiksturVar}"
+                         th:text="|${#maps.size(turBilgileri)} tur · ${ozet.toplam + ozet.iptal} maç|">6 tur · 6 maç</div>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                     <label for="turnuvaSecimi" class="visually-hidden">Turnuva seçin</label>
@@ -42,7 +43,8 @@
                     </a>
                 </div>
             </div>
-            <div class="sl-bos" th:if="${#lists.isEmpty(turlar)}">
+
+            <div class="sl-bos" th:unless="${fiksturVar}">
                 <i class="bi bi-calendar-plus fs-2 d-block mb-2"></i>
                 Bu turnuvanın fikstürü henüz oluşturulmadı.
                 <div class="mt-2">
@@ -51,18 +53,89 @@
                     </a>
                 </div>
             </div>
+
+            <!-- Planlama ilerlemesi: MatchRepository.planlamaOzeti (COUNT FILTER), iptal maçlar toplama girmez -->
+            <div class="sl-kart-govde sl-planlama-ozeti" th:if="${fiksturVar}">
+                <div class="sl-ilerleme-satiri">
+                    <div>
+                        <strong th:text="${ozet.metin}">27 maçtan 23'ü planlandı</strong>
+                        <span class="sl-aciklama" th:text="|(%${ozet.yuzde})|">(%85)</span>
+                    </div>
+                    <a th:if="${ozet.taslak > 0}" th:href="@{/turnuva/{id}/fikstur/otomatik(id=${seciliTurnuva.id})}"
+                       class="btn btn-sm btn-sl-ana text-nowrap">
+                        <i class="bi bi-magic"></i> Otomatik planla
+                    </a>
+                </div>
+                <div class="progress sl-ilerleme" role="progressbar" th:aria-valuenow="${ozet.yuzde}"
+                     aria-valuemin="0" aria-valuemax="100" aria-label="Planlama ilerlemesi">
+                    <div class="progress-bar" th:style="|width: ${ozet.yuzde}%|"></div>
+                </div>
+                <div class="sl-mini-istatistikler mt-2">
+                    <div><span class="sl-mini-deger" th:text="${ozet.taslak}">4</span><span class="sl-mini-etiket">Planlanmamış</span></div>
+                    <div><span class="sl-mini-deger" th:text="${ozet.planlanan - ozet.oynanan}">4</span><span class="sl-mini-etiket">Planlandı</span></div>
+                    <div><span class="sl-mini-deger" th:text="${ozet.oynanan}">20</span><span class="sl-mini-etiket">Oynandı</span></div>
+                    <div><span class="sl-mini-deger" th:text="${ozet.iptal}">4</span><span class="sl-mini-etiket">İptal</span></div>
+                </div>
+            </div>
+
+            <!-- Filtreler: tur (seçim) ve durum (sayılı sekmeler, durumSayilari: VALUES + LEFT JOIN + GROUPING SETS) -->
+            <div class="sl-kart-govde sl-fikstur-filtre" th:if="${fiksturVar}">
+                <form method="get" th:action="@{/turnuva/{id}/fikstur(id=${seciliTurnuva.id})}" class="sl-satir-form">
+                    <label for="tur" class="form-label mb-0">Tur</label>
+                    <select id="tur" name="tur" class="form-select form-select-sm sl-secim" onchange="this.form.submit()">
+                        <option value="">Tüm turlar</option>
+                        <option th:each="b : ${turBilgileri.values()}" th:value="${b.roundNo}"
+                                th:selected="${seciliTur == b.roundNo}"
+                                th:text="|Tur ${b.roundNo}${b.ilkTarih != null ? ' · ' + #temporals.format(b.ilkTarih, 'dd.MM.yyyy') : ' · tarihsiz'}|">Tur 1</option>
+                    </select>
+                    <input type="hidden" name="durum" th:if="${seciliDurum != null}" th:value="${seciliDurum}">
+                    <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Uygula</button></noscript>
+                </form>
+                <nav class="sl-filtre" aria-label="Maç durum filtresi">
+                    <a th:each="s : ${durumSayilari}"
+                       th:href="${seciliTur != null}
+                            ? (${s.durum != null} ? @{/turnuva/{id}/fikstur(id=${seciliTurnuva.id},tur=${seciliTur},durum=${s.durum})} : @{/turnuva/{id}/fikstur(id=${seciliTurnuva.id},tur=${seciliTur})})
+                            : (${s.durum != null} ? @{/turnuva/{id}/fikstur(id=${seciliTurnuva.id},durum=${s.durum})} : @{/turnuva/{id}/fikstur(id=${seciliTurnuva.id})})"
+                       th:classappend="${s.durum == seciliDurum} ? 'active'">
+                        <th:block th:switch="${s.durum}">
+                            <th:block th:case="'TASLAK'">Taslak</th:block>
+                            <th:block th:case="'PLANLANDI'">Planlandı</th:block>
+                            <th:block th:case="'OYNANDI'">Oynandı</th:block>
+                            <th:block th:case="'IPTAL'">İptal</th:block>
+                            <th:block th:case="*">Tümü</th:block>
+                        </th:block>
+                        <span th:text="${s.sayi}">0</span></a>
+                </nav>
+            </div>
         </section>
+
+        <div class="sl-kart sl-bos" th:if="${fiksturVar and #lists.isEmpty(turlar)}">
+            <i class="bi bi-funnel fs-2 d-block mb-2"></i>
+            Bu filtreye uyan maç yok.
+            <div class="mt-2"><a th:href="@{/turnuva/{id}/fikstur(id=${seciliTurnuva.id})}">Filtreyi temizle</a></div>
+        </div>
 
         <!-- Tur kartları: maçlar FixtureService.turlar (native SQL), bay geçenler bayGecenler sorgusundan -->
         <div class="row g-3" th:unless="${#lists.isEmpty(turlar)}">
-            <div class="col-md-6 col-xl-4" th:each="tur : ${turlar}">
+            <div class="col-md-6 col-xl-4" th:each="tur : ${turlar}" th:with="bilgi=${turBilgileri[tur.no]}">
                 <section class="sl-kart h-100 d-flex flex-column" th:id="|tur-${tur.no}|">
                     <div class="sl-kart-baslik">
-                        <h2 th:text="|Tur ${tur.no}|">Tur 1</h2>
+                        <div>
+                            <h2 th:text="|Tur ${tur.no}|">Tur 1</h2>
+                            <!-- Turun tarihleri: turBilgileri (MIN/MAX FILTER, iptal hariç) -->
+                            <div class="sl-aciklama">
+                                <i class="bi bi-calendar3"></i>
+                                <th:block th:if="${bilgi == null or bilgi.ilkTarih == null}">Tarih atanmadı</th:block>
+                                <th:block th:if="${bilgi != null and bilgi.ilkTarih != null}"
+                                          th:text="${bilgi.ilkTarih == bilgi.sonTarih}
+                                              ? ${#temporals.format(bilgi.ilkTarih, 'dd.MM.yyyy')}
+                                              : ${#temporals.format(bilgi.ilkTarih, 'dd.MM.yyyy')} + ' – ' + ${#temporals.format(bilgi.sonTarih, 'dd.MM.yyyy')}">12.12.2026</th:block>
+                            </div>
+                        </div>
                         <span class="sl-aciklama" th:text="|${#lists.size(tur.maclar)} maç|">2 maç</span>
                     </div>
                     <ul class="sl-tur-liste flex-grow-1">
-                        <li class="sl-tur-mac" th:each="m : ${tur.maclar}"
+                        <li class="sl-tur-mac" th:each="m : ${tur.maclar}" th:id="|mac-${m.id}|"
                             th:classappend="${m.status == 'IPTAL'} ? 'sl-tur-mac-iptal'">
                             <span class="sl-takim-ev" th:text="${m.homeTeam}">Ev</span>
                             <span class="sl-skor"
@@ -76,6 +149,23 @@
                                     <th:block th:text="${m.matchDate != null}
                                         ? ${#temporals.format(m.matchDate, 'dd.MM.yyyy')} + (${m.matchTime != null} ? ' ' + ${#temporals.format(m.matchTime, 'HH:mm')} : '')
                                         : '—'">—</th:block></span>
+                            </span>
+                            <!-- İşlemler: geçişler MatchService.GECISLER ile aynı (OYNANDI maçta işlem yok) -->
+                            <span class="sl-mac-islemler" th:if="${m.status != 'OYNANDI'}">
+                                <a th:href="@{/turnuva/{tid}/fikstur/mac/{mid}/planla(tid=${seciliTurnuva.id},mid=${m.id})}"
+                                   class="btn btn-sm"
+                                   th:classappend="${m.status == 'PLANLANDI'} ? 'btn-outline-secondary' : 'btn-sl-ana'">
+                                    <th:block th:switch="${m.status}">
+                                        <th:block th:case="'PLANLANDI'"><i class="bi bi-pencil"></i> Değiştir</th:block>
+                                        <th:block th:case="'IPTAL'"><i class="bi bi-arrow-counterclockwise"></i> Yeniden planla</th:block>
+                                        <th:block th:case="*"><i class="bi bi-calendar-plus"></i> Planla</th:block>
+                                    </th:block>
+                                </a>
+                                <form th:if="${m.status != 'IPTAL'}" method="post"
+                                      th:action="@{/turnuva/{tid}/fikstur/mac/{mid}/iptal(tid=${seciliTurnuva.id},mid=${m.id})}"
+                                      onsubmit="return confirm('Maç iptal edilsin mi?')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> İptal et</button>
+                                </form>
                             </span>
                         </li>
                     </ul>

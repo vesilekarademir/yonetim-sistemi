@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<!-- Tek maç planlama: saha, tarih, saat. Kurallar MatchService.planla'da; hata formun üstünde, değerler korunur. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
+<head>
+    <title>Maç Planla · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="sl-sayfa-baslik">
+                <h1 th:text="${mac.status == 'PLANLANDI'} ? 'Maç Planını Değiştir' : (${mac.status == 'IPTAL'} ? 'Maçı Yeniden Planla' : 'Maç Planla')">Maç Planla</h1>
+                <p>
+                    <a class="sl-baslik-link" th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}"
+                       th:text="${turnuva.name}">Turnuva</a> · <th:block th:text="|Tur ${mac.roundNo}|">Tur 7</th:block>
+                </p>
+            </div>
+
+            <div class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <div class="sl-tur-mac sl-planla-mac">
+                        <span class="sl-takim-ev" th:text="${mac.homeTeam}">Ev</span>
+                        <span class="sl-skor">vs</span>
+                        <span class="sl-takim-dep" th:text="${mac.awayTeam}">Deplasman</span>
+                        <span class="sl-mac-bilgi">
+                            <span th:replace="~{fragments/bilesenler :: macRozeti(${mac.status})}"></span>
+                            <span th:if="${mac.matchDate != null}"><i class="bi bi-clock"></i>
+                                <th:block th:text="|Mevcut: ${#temporals.format(mac.matchDate, 'dd.MM.yyyy')} ${mac.matchTime != null ? #temporals.format(mac.matchTime, 'HH:mm') : ''}, ${mac.venueName}|">Mevcut</th:block></span>
+                        </span>
+                    </div>
+                </div>
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Saha bu tarih ve saatte dolu.</div>
+                    </div>
+
+                    <div class="sl-uyari mb-3" th:if="${#lists.isEmpty(sahalar)}">
+                        <i class="bi bi-exclamation-circle"></i>
+                        <span>Bu spor türüne uygun saha tanımlı değil.</span>
+                    </div>
+
+                    <!-- GET: "Dolu saatleri göster" yalnızca formu yeniden çizer; POST: kaydeder -->
+                    <form method="get" th:action="@{/turnuva/{tid}/fikstur/mac/{mid}/planla(tid=${turnuva.id},mid=${mac.id})}"
+                          class="sl-form" novalidate>
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label for="sahaId" class="form-label">Saha</label>
+                                <select id="sahaId" name="sahaId" class="form-select">
+                                    <option value="">Seçin…</option>
+                                    <option th:each="v : ${sahalar}" th:value="${v.id}" th:text="${v.name}"
+                                            th:selected="${sahaId == v.id}">Saha</option>
+                                </select>
+                                <div class="form-text">Yalnızca bu spor türüne uygun sahalar.</div>
+                            </div>
+                            <div class="col-sm-6 col-md-4">
+                                <label for="tarih" class="form-label">Tarih</label>
+                                <input type="date" id="tarih" name="tarih" class="form-control" th:value="${tarih}"
+                                       th:min="${turnuva.startDate}" th:max="${turnuva.endDate}">
+                                <div class="form-text">
+                                    Turnuva: <span th:replace="~{fragments/bilesenler :: tarihAraligi(${turnuva.startDate}, ${turnuva.endDate})}"></span>
+                                </div>
+                            </div>
+                            <div class="col-sm-6 col-md-3">
+                                <label for="saat" class="form-label">Saat</label>
+                                <input type="time" id="saat" name="saat" class="form-control" th:value="${saat}" step="900">
+                            </div>
+                        </div>
+
+                        <div class="sl-form-butonlar">
+                            <a th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Vazgeç
+                            </a>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-outline-secondary">
+                                    <i class="bi bi-calendar-week"></i> Dolu saatleri göster
+                                </button>
+                                <button type="submit" formmethod="post" class="btn btn-sl-ana px-4">
+                                    <i class="bi bi-check-lg"></i> Kaydet
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Seçilen gün: sahanın dolu saatleri (tüm turnuvalar) ve bu turnuvanın o günkü maçları (aynı gün kuralı) -->
+            <div class="row g-3 mt-0" th:if="${gununMaclari != null}">
+                <div class="col-md-6" th:if="${doluSaatler != null}">
+                    <section class="sl-kart h-100">
+                        <div class="sl-kart-baslik">
+                            <h2><i class="bi bi-geo-alt"></i> <th:block th:text="${seciliSahaAdi}">Saha</th:block></h2>
+                            <span class="sl-aciklama" th:text="${#temporals.format(tarih, 'dd.MM.yyyy')}">19.12.2026</span>
+                        </div>
+                        <div class="sl-bos" th:if="${#lists.isEmpty(doluSaatler)}">Bu gün saha tamamen boş.</div>
+                        <ul class="sl-slot-liste" th:unless="${#lists.isEmpty(doluSaatler)}">
+                            <li th:each="s : ${doluSaatler}" th:classappend="${s.matchId == mac.id} ? 'sl-slot-kendi'">
+                                <strong th:text="${#temporals.format(s.matchTime, 'HH:mm')}">14:00</strong>
+                                <span th:text="|${s.homeTeam} – ${s.awayTeam}|">A – B</span>
+                                <span class="sl-aciklama" th:text="${s.matchId == mac.id} ? 'bu maç' : ${s.tournamentName}">Turnuva</span>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+                <div class="col-md-6">
+                    <section class="sl-kart h-100">
+                        <div class="sl-kart-baslik">
+                            <h2><i class="bi bi-trophy"></i> Turnuvanın bu günkü maçları</h2>
+                        </div>
+                        <div class="sl-bos" th:if="${#lists.isEmpty(gununMaclari)}">Bu turnuvada bu gün maç yok.</div>
+                        <ul class="sl-slot-liste" th:unless="${#lists.isEmpty(gununMaclari)}">
+                            <li th:each="s : ${gununMaclari}" th:classappend="${s.matchId == mac.id} ? 'sl-slot-kendi'">
+                                <strong th:text="${#temporals.format(s.matchTime, 'HH:mm')}">14:00</strong>
+                                <span th:text="|${s.homeTeam} – ${s.awayTeam}|">A – B</span>
+                                <span class="sl-aciklama" th:text="${s.matchId == mac.id} ? 'bu maç' : ${s.venueName}">Saha</span>
+                            </li>
+                        </ul>
+                        <div class="sl-kart-alt sl-aciklama">
+                            Bir takım aynı turnuvada aynı gün ikinci maça çıkamaz.
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -37,7 +37,7 @@ Kaynaklar:
 - `src/main/resources/templates/`: Thymeleaf şablonları
 
 ## Veritabanı
-Tablolar: `users`, `teams`, `players`, `team_players`, `tournaments`, `tournament_teams`, `matches`, `match_results`, `venues`, `player_match_stats`
+Tablolar: `users`, `teams`, `players`, `team_players`, `tournaments`, `tournament_teams`, `matches`, `match_results`, `venues`, `player_match_stats`, `venue_sports`
 
 Migration'lar:
 - `V1__init.sql`: temel şema
@@ -45,6 +45,8 @@ Migration'lar:
 - `V3__same_day_trigger.sql`: iş kuralı trigger'ları
 - `V4__tournament_name_unique.sql`: turnuva adı tekil, büyük-küçük harf farkı gözetilmez (`ux_tournaments_name`, `lower(name)` üzerinde)
 - `V5__registration_review.sql`: başvuru değerlendirmesi (`review_note`, `reviewed_at`, `ck_tournament_teams_review`) ve `trg_tournament_teams_rules` (SL004, SL005)
+- `V6__same_round_trigger.sql`: `trg_matches_same_round` (SL006, takım kilidi 4242)
+- `V7__venue_sports.sql`: `venue_sports` (saha × uygun spor türü) ve `trg_matches_venue_sport` (SL007)
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -63,11 +65,13 @@ Migration'lar:
   - `SL003`: Oyuncu maç tarihinde o takımın kadrosunda değil ya da maçın tarihi yok.
   - `SL004`: Fikstürü oluşmuş turnuvada başvuru eklenmesi ya da durum değişikliği.
   - `SL005`: Geçiş tablosunda olmayan başvuru durum değişikliği.
-  - Advisory lock anahtar alanları: 4242 takım (SL001), 4243 turnuva (başvurular; 6. adımdaki fikstür üretimi de bunu alır).
+  - `SL006`: Takım aynı turnuvada aynı turda (`round_no`) iptal edilmemiş ikinci maça çıkıyor (TASLAK dahil; IPTAL kontrol dışı).
+  - `SL007`: İptal edilmemiş maçın sahası turnuvanın spor türüne uygun değil (`venue_sports`). Sahasız maç kontrol dışı.
+  - Advisory lock anahtar alanları: 4242 takım (SL001, SL006), 4243 turnuva (başvurular, fikstür üretimi ve toplu otomatik planlama kaydı). Elle tek maç planlama turnuva kilidi almaz.
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
-- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar: `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
+- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar ve kodlar: SL001–SL007, `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
 - **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
-- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (53 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (69 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -114,13 +118,13 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
 
 ## Mevcut durum ve yol haritası
 Güncel durum:
-- Şema V1–V5 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
+- Şema V1–V7 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım, saha ve turnuva adları tekildir (turnuvada büyük-küçük harf farkı gözetilmez).
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur` ve `/turnuva/{id}/fikstur` ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur`, `/turnuva/{id}/fikstur` (`?tur=` ve `?durum=` filtreleri, planlama ilerlemesi), `/turnuva/{tid}/fikstur/mac/{macId}/planla` (GET/POST) ve `/iptal` (POST), `/turnuva/{id}/fikstur/otomatik` (form, önizleme POST, `/kaydet` POST) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -142,7 +146,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10 ve 6 tamamlandı; kalan sıra: 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; kalan sıra: 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -163,8 +167,11 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Bay tablosu yok: `MatchRepository.bayGecenler` (turlar CROSS JOIN onaylı takımlar + NOT EXISTS maç; iptal maç bay sayılmaz).
   - Üretim önce `pg_advisory_xact_lock(4243, turnuvaId)` alır; maç sayısı ve onaylı takımlar bu kilitten sonra okunur. Maç varsa yalnızca "yeniden oluştur" ile ve PLANLANDI/OYNANDI maç yoksa devam edilir; TASLAK ve IPTAL maçların hepsi silinir. Formda başvuruların kapanacağına dair zorunlu onay kutusu var.
   - 207/207 JUnit testi (`RoundRobinTest` 54, `FixtureServiceTest` 14, `FiksturSayfaTest` 10) ve 53/53 psql testi geçti.
-- [ ] 11. Fikstür planlama ekranı: maça saha, tarih ve saat atama formu, durum değiştirme (fikstür üretimi 6. adımda yapıldı; planlama `/turnuva/{id}/fikstur` ekranına eklenir). `MatchService` kullanılır; kural ihlalleri Türkçe mesajla gösterilir.
-  - V6 trigger'ı (SL006): bir takım aynı turnuvada aynı turda (`round_no`) iptal edilmemiş ikinci bir maça çıkamaz. 6. adımda bu kuralı yalnızca algoritma garanti ediyor; DB kuralı elle takım değiştirme gelince eklenir. Mevcut testlerin tur numaraları gözden geçirilir; `DbErrorTranslator`'a SL006 eklenir.
+- [x] 11. Fikstür planlama: elle planlama (`PlanlamaController`, `MatchService.planla`), iptal, toplu otomatik planlama (`OtomatikPlanlayici` saf Java + `PlanlamaService`), fikstür sayfasında tur/durum filtresi ve ilerleme. V6 (SL006) ve V7 (`venue_sports`, SL007).
+  - Otomatik planlama: turlar sırayla, her tur önceki turun son gününden sonraki ilk maç gününe; ilk uygun slot (saat, sonra saha); dolu slotlar (tüm turnuvalar) ve SL001 günleri atlanır. Sığmazsa hiçbir şey kaydedilmez.
+  - Önizleme yalnızca okur; kayıt önizlenen atamaları (`macId|tarih|saat|sahaId`) 4243 kilidi altında `MatchService.planla` ile yeniden doğrular; biri geçmezse tamamı geri alınır ("Önizlemeden sonra fikstür değişti; önizlemeyi yenileyin.").
+  - Test yardımcıları her maçı yeni bir tura yazar (SL006); test sahaları her spora uygundur (`venue_sports`).
+  - 258/258 JUnit testi (`OtomatikPlanlayiciTest` 18, `PlanlamaServiceTest` 13, `PlanlamaSayfaTest` 12, ek SL006/SL007 testleri) ve 69/69 psql testi geçti.
 - [ ] 12. Maç sonucu girişi: `MatchResultService`.
   - Sonuç yalnızca PLANLANDI maça girilir; girilince maç OYNANDI olur. OYNANDI maçta skor düzeltilebilir.
   - Ekran ve test: sonuç girilince puan tablosu değişir.
@@ -184,6 +191,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Turnuva oluşturma, düzenleme ve silme yalnızca ADMIN içindir (9. adımda bu ekranlar herkese açık bırakıldı).
   - Başvuru ekleme, onay, ret ve yeniden değerlendirme (`/turnuvalar/{id}/basvurular/…`) yalnızca ADMIN içindir (10. adımda herkese açık bırakıldı).
   - Fikstür oluşturma ve yeniden oluşturma (`POST /turnuvalar/{id}/fikstur`) yalnızca ADMIN içindir (6. adımda herkese açık bırakıldı).
+  - Maç planlama, iptal ve otomatik planlama (`/turnuva/{id}/fikstur/mac/…`, `/turnuva/{id}/fikstur/otomatik…`) yalnızca ADMIN içindir (11. adımda herkese açık bırakıldı).
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
 - [ ] 21. README ve rapor.
   - README: kurulum, `DB_PASSWORD`, profiller ve testler.

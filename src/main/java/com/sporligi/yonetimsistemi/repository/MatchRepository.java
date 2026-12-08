@@ -84,6 +84,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     /**
      * Fikstür ekranı: turnuvanın maçları tur sırasıyla; ev ve deplasman takımı (teams'e iki JOIN),
      * saha (LEFT JOIN, TASLAK maçta yok) ve skor (LEFT JOIN, yalnızca oynanmış maçta var).
+     * tur, durum ve macId isteğe bağlı filtrelerdir (NULL ise uygulanmaz).
      */
     @Query(value = """
             SELECT m.id           AS "id",
@@ -91,6 +92,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
                    ev.name        AS "homeTeam",
                    dep.name       AS "awayTeam",
                    m.status       AS "status",
+                   m.venue_id     AS "venueId",
                    v.name         AS "venueName",
                    m.match_date   AS "matchDate",
                    m.match_time   AS "matchTime",
@@ -102,9 +104,119 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
               LEFT JOIN venues v        ON v.id = m.venue_id
               LEFT JOIN match_results r ON r.match_id = m.id
              WHERE m.tournament_id = :tournamentId
+               AND (CAST(:tur AS INTEGER)   IS NULL OR m.round_no = CAST(:tur AS INTEGER))
+               AND (CAST(:durum AS VARCHAR) IS NULL OR m.status = CAST(:durum AS VARCHAR))
+               AND (CAST(:macId AS BIGINT)  IS NULL OR m.id = CAST(:macId AS BIGINT))
              ORDER BY m.round_no, m.match_date NULLS LAST, m.match_time NULLS LAST, m.id
             """, nativeQuery = true)
-    List<com.sporligi.yonetimsistemi.dto.FiksturSatiri> fiksturListesi(@Param("tournamentId") Long tournamentId);
+    List<com.sporligi.yonetimsistemi.dto.FiksturSatiri> fiksturListesi(@Param("tournamentId") Long tournamentId,
+                                                                        @Param("tur") Integer tur,
+                                                                        @Param("durum") String durum,
+                                                                        @Param("macId") Long macId);
+
+    default List<com.sporligi.yonetimsistemi.dto.FiksturSatiri> fiksturListesi(Long tournamentId) {
+        return fiksturListesi(tournamentId, null, null, null);
+    }
+
+    /** Maçın turnuvası (kilit, maç entity'si okunmadan önce alınabilsin diye). */
+    @Query("SELECT m.tournament.id FROM Match m WHERE m.id = :macId")
+    java.util.Optional<Long> turnuvaIdBul(@Param("macId") Long macId);
+
+    /** Aynı tur kuralının servis tarafı (DB tarafı: trg_matches_same_round, SL006). */
+    @Query("""
+            SELECT COUNT(m) > 0 FROM Match m
+             WHERE m.tournament.id = :tournamentId
+               AND m.roundNo = :turNo
+               AND m.status <> com.sporligi.yonetimsistemi.entity.MatchStatus.IPTAL
+               AND m.id <> :excludeMatchId
+               AND (m.homeTeam.id IN (:homeTeamId, :awayTeamId)
+                 OR m.awayTeam.id IN (:homeTeamId, :awayTeamId))
+            """)
+    boolean existsByTeamInRound(@Param("tournamentId") Long tournamentId,
+                                @Param("homeTeamId") Long homeTeamId,
+                                @Param("awayTeamId") Long awayTeamId,
+                                @Param("turNo") Integer turNo,
+                                @Param("excludeMatchId") long excludeMatchId);
+
+    /** Otomatik planlamanın girdisi: turnuvanın TASLAK maçları, tur ve id sırasıyla. */
+    List<Match> findByTournamentIdAndStatusOrderByRoundNoAscIdAsc(Long tournamentId,
+                                                                  com.sporligi.yonetimsistemi.entity.MatchStatus status);
+
+    /**
+     * Planlama ilerlemesi: tek satır, COUNT(*) FILTER ile. İptal maçlar toplamdan düşülür;
+     * PLANLANDI ve OYNANDI maçlar "planlanmış" sayılır.
+     */
+    @Query(value = """
+            SELECT COUNT(*) FILTER (WHERE m.status <> 'IPTAL')                     AS "toplam",
+                   COUNT(*) FILTER (WHERE m.status IN ('PLANLANDI', 'OYNANDI'))    AS "planlanan",
+                   COUNT(*) FILTER (WHERE m.status = 'TASLAK')                     AS "taslak",
+                   COUNT(*) FILTER (WHERE m.status = 'OYNANDI')                    AS "oynanan",
+                   COUNT(*) FILTER (WHERE m.status = 'IPTAL')                      AS "iptal"
+              FROM matches m
+             WHERE m.tournament_id = :tournamentId
+            """, nativeQuery = true)
+    com.sporligi.yonetimsistemi.dto.PlanlamaOzeti planlamaOzeti(@Param("tournamentId") Long tournamentId);
+
+    /**
+     * Durum filtresinin sayıları (seçili tur içinde). Dört durum sabit bir VALUES listesinden gelir ve
+     * maçlara LEFT JOIN ile bağlanır (maçı olmayan durum 0 döner); GROUPING SETS'in () kümesi toplamı verir.
+     */
+    @Query(value = """
+            SELECT s.durum     AS "durum",
+                   COUNT(m.id) AS "sayi"
+              FROM (VALUES ('TASLAK', 1), ('PLANLANDI', 2), ('OYNANDI', 3), ('IPTAL', 4)) AS s(durum, sira)
+              LEFT JOIN matches m
+                     ON m.status = s.durum
+                    AND m.tournament_id = :tournamentId
+                    AND (CAST(:tur AS INTEGER) IS NULL OR m.round_no = CAST(:tur AS INTEGER))
+             GROUP BY GROUPING SETS ((s.sira, s.durum), ())
+             ORDER BY s.sira NULLS FIRST
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.MacDurumSayisi> durumSayilari(@Param("tournamentId") Long tournamentId,
+                                                                        @Param("tur") Integer tur);
+
+    /**
+     * Tur özetleri: GROUP BY round_no; iptal edilmemiş maçların ilk ve son tarihi (FILTER ile MIN/MAX).
+     * Tur başlıklarındaki tarihler, tur seçimi ve otomatik planlamanın tur sırası bundan gelir.
+     */
+    @Query(value = """
+            SELECT m.round_no                                         AS "roundNo",
+                   MIN(m.match_date) FILTER (WHERE m.status <> 'IPTAL') AS "ilkTarih",
+                   MAX(m.match_date) FILTER (WHERE m.status <> 'IPTAL') AS "sonTarih",
+                   COUNT(*)                                           AS "macSayisi"
+              FROM matches m
+             WHERE m.tournament_id = :tournamentId
+             GROUP BY m.round_no
+             ORDER BY m.round_no
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.TurBilgisi> turBilgileri(@Param("tournamentId") Long tournamentId);
+
+    /** Otomatik planlama: tarih aralığındaki dolu saha slotları (tüm turnuvalar, iptal hariç). */
+    @Query(value = """
+            SELECT m.venue_id AS "venueId", m.match_date AS "matchDate", m.match_time AS "matchTime"
+              FROM matches m
+             WHERE m.venue_id IS NOT NULL
+               AND m.status <> 'IPTAL'
+               AND m.match_date BETWEEN :baslangic AND :bitis
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.DoluSlot> doluSlotlar(@Param("baslangic") LocalDate baslangic,
+                                                                @Param("bitis") LocalDate bitis);
+
+    /** Otomatik planlama: turnuvada takımların maçı olan günler (ev ve deplasman UNION ile, iptal hariç). */
+    @Query(value = """
+            SELECT home_team_id AS "teamId", match_date AS "matchDate"
+              FROM matches
+             WHERE tournament_id = :tournamentId AND status <> 'IPTAL'
+               AND match_date BETWEEN :baslangic AND :bitis
+            UNION
+            SELECT away_team_id, match_date
+              FROM matches
+             WHERE tournament_id = :tournamentId AND status <> 'IPTAL'
+               AND match_date BETWEEN :baslangic AND :bitis
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.TakimGunu> takimGunleri(@Param("tournamentId") Long tournamentId,
+                                                                  @Param("baslangic") LocalDate baslangic,
+                                                                  @Param("bitis") LocalDate bitis);
 
     /**
      * Bay geçen takımlar: turnuvanın her turu (maçlardaki farklı round_no değerleri) ile onaylı takımlar

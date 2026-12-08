@@ -53,6 +53,7 @@ class TurnuvaSayfaTest {
                     RESTART IDENTITY CASCADE""");
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B')");
         jdbc.update("INSERT INTO venues (name, capacity) VALUES ('Saha 1', 100)");
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL'), (1, 'BASKETBOL'), (1, 'VOLEYBOL')");
         dolu = jdbc.queryForObject("""
                 INSERT INTO tournaments (name, sport_type, start_date, end_date)
                 VALUES ('Dolu Lig', 'FUTBOL', CURRENT_DATE - 30, CURRENT_DATE + 30) RETURNING id""", Long.class);

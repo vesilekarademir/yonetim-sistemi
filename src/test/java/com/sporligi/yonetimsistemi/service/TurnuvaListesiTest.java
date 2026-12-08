@@ -34,7 +34,7 @@ class TurnuvaListesiTest extends VeritabaniTestiTemel {
         planliMacEkleSql(LIG, C, D, SAHA1, LocalDate.of(2027, 1, 12), SAAT14);
         long iptal = planliMacEkleSql(LIG, A, C, SAHA1, LocalDate.of(2027, 1, 19), SAAT14);
         jdbc.update("UPDATE matches SET status = 'IPTAL' WHERE id = ?", iptal);
-        jdbc.update("INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, status) VALUES (?, 2, ?, ?, 'TASLAK')",
+        jdbc.update("INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, status) VALUES (?, 99, ?, ?, 'TASLAK')",
                 LIG, B, D);
     }
 

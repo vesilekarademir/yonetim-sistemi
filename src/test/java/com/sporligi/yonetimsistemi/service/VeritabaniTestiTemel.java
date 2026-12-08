@@ -60,6 +60,8 @@ abstract class VeritabaniTestiTemel {
 
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B'), ('Takim C'), ('Takim D'), ('Takim E')");
         jdbc.update("INSERT INTO venues (name, capacity) VALUES ('Saha 1', 100), ('Saha 2', 100)");
+        // Saha-spor uyumu (V7, SL007): test sahaları her spora uygun
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) SELECT v.id, s FROM venues v CROSS JOIN unnest(ARRAY['FUTBOL', 'BASKETBOL', 'VOLEYBOL']) AS s");
         jdbc.update("""
                 INSERT INTO tournaments (name, sport_type, start_date, end_date) VALUES
                     ('Lig',  'FUTBOL', '2027-01-01', '2027-01-31'),
@@ -84,11 +86,15 @@ abstract class VeritabaniTestiTemel {
         return jdbc.queryForObject("SELECT count(*) FROM matches", Long.class);
     }
 
-    /** Servisi atlayarak, doğrudan SQL ile PLANLANDI bir maç ekler (trigger'ı doğrudan sınamak için). */
+    /**
+     * Servisi atlayarak, doğrudan SQL ile PLANLANDI bir maç ekler (trigger'ı doğrudan sınamak için).
+     * Her maç turnuvada yeni bir tura yazılır; böylece testler aynı tur kuralına (SL006) istemeden takılmaz.
+     */
     protected long planliMacEkleSql(long turnuva, long ev, long dep, long saha, LocalDate tarih, LocalTime saat) {
         return jdbc.queryForObject("""
                 INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, venue_id, match_date, match_time, status)
-                VALUES (?, 1, ?, ?, ?, ?, ?, 'PLANLANDI') RETURNING id""",
-                Long.class, turnuva, ev, dep, saha, tarih, saat);
+                SELECT ?, COALESCE(MAX(round_no), 0) + 1, ?, ?, ?, ?, ?, 'PLANLANDI' FROM matches WHERE tournament_id = ?
+                RETURNING id""",
+                Long.class, turnuva, ev, dep, saha, tarih, saat, turnuva);
     }
 }

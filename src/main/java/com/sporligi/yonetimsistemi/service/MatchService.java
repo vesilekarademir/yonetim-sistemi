@@ -25,8 +25,9 @@ import java.util.Set;
  * Maç iş kuralları: fikstür (TASLAK), planlama, durum geçişleri.
  *
  * Serviste kontrol edilenler: takımların turnuvada ONAYLANDI olması, tarihin turnuva aralığında
- * olması, aynı turnuvada aynı gün ikinci maç, saha slotu, durum geçişleri ve OYNANDI kilidi.
- * Aynı gün ve saha slotu kuralları DB'de de vardır (trigger SL001, ux_matches_venue_slot);
+ * olması, aynı turnuvada aynı gün ikinci maç, aynı turda ikinci maç (SL006), saha-spor uyumu (SL007),
+ * saha slotu, durum geçişleri ve OYNANDI kilidi.
+ * Aynı gün, aynı tur, saha-spor ve saha slotu kuralları DB'de de vardır (SL001, SL006, SL007, ux_matches_venue_slot);
  * eşzamanlı iki işlem servis kontrolünü birlikte geçerse DB hatası Türkçe mesaja çevrilir.
  */
 @Service
@@ -76,6 +77,7 @@ public class MatchService {
         Team ev = takim(evId);
         Team dep = takim(depId);
         takimKurallariniDenetle(turnuva, ev, dep);
+        turKuraliniDenetle(turnuva, ev, dep, turNo, 0L);
         Match mac = Match.builder()
                 .tournament(turnuva)
                 .homeTeam(ev)
@@ -131,6 +133,7 @@ public class MatchService {
             planKurallariniDenetle(mac, ev, dep, mac.getVenue(), mac.getMatchDate(), mac.getMatchTime());
         } else {
             takimKurallariniDenetle(mac.getTournament(), ev, dep);
+            turKuraliniDenetle(mac.getTournament(), ev, dep, mac.getRoundNo(), mac.getId());
         }
         mac.setHomeTeam(ev);
         mac.setAwayTeam(dep);
@@ -165,7 +168,18 @@ public class MatchService {
         }
     }
 
-    /** PLANLANDI olacak maç için: saha/tarih/saat dolu, takım kuralları, tarih aralığı, aynı gün ve saha slotu. */
+    /** Bir takım aynı turnuvada aynı turda iptal edilmemiş ikinci maça çıkamaz (DB: SL006). */
+    private void turKuraliniDenetle(Tournament turnuva, Team ev, Team dep, Integer turNo, Long haricId) {
+        if (matchRepository.existsByTeamInRound(turnuva.getId(), ev.getId(), dep.getId(), turNo,
+                haricId == null ? 0L : haricId)) {
+            throw new BusinessRuleException(DbErrorTranslator.SL006_MESAJ);
+        }
+    }
+
+    /**
+     * PLANLANDI olacak maç için: saha/tarih/saat dolu, takım kuralları, aynı tur, saha-spor uyumu,
+     * tarih aralığı, aynı gün ve saha slotu.
+     */
     private void planKurallariniDenetle(Match mac, Team ev, Team dep, Venue saha, LocalDate tarih, LocalTime saat) {
         if (saha == null || tarih == null || saat == null) {
             throw new BusinessRuleException("Planlamak için saha, tarih ve saat gerekli.");
@@ -173,16 +187,22 @@ public class MatchService {
         Tournament turnuva = mac.getTournament();
         takimKurallariniDenetle(turnuva, ev, dep);
 
+        if (!venueRepository.sporaUygun(saha.getId(), turnuva.getSportType())) {
+            throw new BusinessRuleException(DbErrorTranslator.SL007_MESAJ);
+        }
+
         if ((turnuva.getStartDate() != null && tarih.isBefore(turnuva.getStartDate()))
                 || (turnuva.getEndDate() != null && tarih.isAfter(turnuva.getEndDate()))) {
-            throw new BusinessRuleException("Maç tarihi (" + tarih + ") turnuva tarihleri ("
-                    + turnuva.getStartDate() + " – " + turnuva.getEndDate() + ") dışında.");
+            throw new BusinessRuleException("Maç tarihi (" + tarihYaz(tarih) + ") turnuva tarihleri ("
+                    + tarihYaz(turnuva.getStartDate()) + " – " + tarihYaz(turnuva.getEndDate()) + ") dışında.");
         }
 
         long haric = mac.getId() == null ? 0L : mac.getId();
         if (matchRepository.existsByTeamAndMatchDate(turnuva.getId(), ev.getId(), dep.getId(), tarih, haric)) {
             throw new BusinessRuleException(DbErrorTranslator.SL001_MESAJ);
         }
+        // DB'deki trigger sırasıyla aynı: önce aynı gün (SL001), sonra aynı tur (SL006)
+        turKuraliniDenetle(turnuva, ev, dep, mac.getRoundNo(), mac.getId());
         if (matchRepository.existsVenueSlotTaken(saha.getId(), tarih, saat, haric)) {
             throw new BusinessRuleException(DbErrorTranslator.SAHA_DOLU_MESAJ);
         }
@@ -197,6 +217,10 @@ public class MatchService {
         } catch (RuntimeException e) {
             throw dbErrorTranslator.translate(e).orElseThrow(() -> e);
         }
+    }
+
+    static String tarihYaz(LocalDate tarih) {
+        return tarih == null ? "belirsiz" : tarih.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     }
 
     private Match mac(Long id) {

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<!-- Toplu otomatik planlama: önce önizleme (kayıt yok), onaylanınca tek transaction'da kayıt (PlanlamaService). -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
+<head>
+    <title>Otomatik Planla · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Otomatik Planla</h1>
+        <p>
+            <a class="sl-baslik-link" th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id})}" th:text="${turnuva.name}">Turnuva</a>
+            · <th:block th:text="${ozet.taslak}">6</th:block> taslak maç · turnuva:
+            <span th:replace="~{fragments/bilesenler :: tarihAraligi(${turnuva.startDate}, ${turnuva.endDate})}"></span>
+        </p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <section class="sl-kart">
+                <div class="sl-kart-baslik"><h2>Planlama ayarları</h2></div>
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Fikstür turnuva bitiş tarihine sığmıyor.</div>
+                    </div>
+
+                    <div class="sl-bilgi mb-3" th:if="${ozet.taslak == 0}">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Bu turnuvada planlanacak taslak maç yok.</span>
+                    </div>
+
+                    <form method="post" th:action="@{/turnuva/{id}/fikstur/otomatik(id=${turnuva.id})}" class="sl-form" novalidate>
+                        <div class="mb-3">
+                            <label for="baslangic" class="form-label">Başlangıç tarihi</label>
+                            <input type="date" id="baslangic" name="baslangic" class="form-control" th:value="${baslangic}">
+                        </div>
+
+                        <fieldset class="mb-3">
+                            <legend class="form-label">Maç günleri</legend>
+                            <div class="sl-gun-secimi">
+                                <label class="sl-secenek" th:each="g : ${gunAdlari}">
+                                    <input class="form-check-input" type="checkbox" name="gun" th:value="${g.key}"
+                                           th:checked="${gunler.contains(g.key)}">
+                                    <th:block th:text="${g.value}">Cumartesi</th:block>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="mb-3">
+                            <label for="saatler" class="form-label">Saat dilimleri</label>
+                            <input type="text" id="saatler" name="saatler" class="form-control" th:value="${saatler}"
+                                   placeholder="14:00, 16:00">
+                            <div class="form-text">Virgülle ayırın; her saat bir maç slotudur.</div>
+                        </div>
+
+                        <fieldset class="mb-3">
+                            <legend class="form-label">Sahalar</legend>
+                            <div class="sl-uyari" th:if="${#lists.isEmpty(sahalar)}">
+                                <i class="bi bi-exclamation-circle"></i><span>Bu spor türüne uygun saha yok.</span>
+                            </div>
+                            <div class="d-grid gap-2">
+                                <label class="sl-secenek" th:each="v : ${sahalar}">
+                                    <input class="form-check-input" type="checkbox" name="saha" th:value="${v.id}"
+                                           th:checked="${seciliSahalar.contains(v.id)}">
+                                    <th:block th:text="${v.name}">Saha</th:block>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="sl-aciklama">
+                            Turlar sırayla yerleşir: her tur, önceki turun son gününden sonraki ilk maç gününe;
+                            sığmayan maçlar sonraki maç günlerine. Dolu saha saatleri ve takımın aynı gün
+                            başka maçı olan günler atlanır.
+                        </div>
+
+                        <div class="sl-form-butonlar">
+                            <a th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id})}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Vazgeç
+                            </a>
+                            <button type="submit" class="btn btn-sl-vurgu px-4">
+                                <i class="bi bi-eye"></i> Önizle
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-7">
+            <section class="sl-kart" th:if="${onizleme == null}">
+                <div class="sl-bos">
+                    <i class="bi bi-calendar-range fs-2 d-block mb-2"></i>
+                    Ayarları seçip <strong>Önizle</strong>'ye basın. Önizlemede hiçbir şey kaydedilmez.
+                </div>
+            </section>
+
+            <section class="sl-kart" th:if="${onizleme != null}">
+                <div class="sl-kart-baslik">
+                    <div>
+                        <h2>Önizleme</h2>
+                        <div class="sl-aciklama"
+                             th:text="|${#lists.size(onizleme.atamalar)} maç · ${onizleme.turSayisi} tur · ${#temporals.format(onizleme.ilkTarih, 'dd.MM.yyyy')} – ${#temporals.format(onizleme.sonTarih, 'dd.MM.yyyy')}|">6 maç</div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table sl-tablo">
+                        <thead>
+                        <tr>
+                            <th class="sl-sayi">Tur</th>
+                            <th class="sl-metin">Maç</th>
+                            <th>Tarih</th>
+                            <th>Saat</th>
+                            <th class="sl-metin">Saha</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <th:block th:each="tur : ${onizlemeTurlari}">
+                            <tr th:each="a, st : ${tur.value}">
+                                <td class="sl-sayi" th:text="${st.first} ? ${tur.key} : ''">1</td>
+                                <td class="sl-metin" th:text="|${a.ev} – ${a.deplasman}|">A – B</td>
+                                <td th:text="|${#temporals.format(a.tarih, 'dd.MM.yyyy')} ${a.gunAdi()}|">06.03.2027 Cmt</td>
+                                <td th:text="${#temporals.format(a.saat, 'HH:mm')}">14:00</td>
+                                <td class="sl-metin" th:text="${a.sahaAdi}">Saha</td>
+                            </tr>
+                        </th:block>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="sl-kart-govde">
+                    <form method="post" th:action="@{/turnuva/{id}/fikstur/otomatik/kaydet(id=${turnuva.id})}">
+                        <input type="hidden" name="atama" th:each="a : ${onizleme.atamalar}" th:value="${a.kod()}">
+                        <div class="sl-uyari mb-3">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>Kayıt tek işlemde yapılır. Önizlemeden sonra fikstür ya da saha takvimi değiştiyse
+                                hiçbir maç kaydedilmez; önizlemeyi yenilemeniz istenir.</span>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-sl-ana px-4">
+                                <i class="bi bi-check-lg"></i> Planı kaydet
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

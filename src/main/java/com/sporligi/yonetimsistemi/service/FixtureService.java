@@ -99,9 +99,16 @@ public class FixtureService {
     /** Fikstür ekranı: maçlar tur kartlarında, her turun bay geçen takımlarıyla. */
     @Transactional(readOnly = true)
     public List<FiksturTuru> turlar(Long turnuvaId) {
-        Map<Integer, List<FiksturSatiri>> maclar = matchRepository.fiksturListesi(turnuvaId).stream()
+        return turlar(turnuvaId, null, null);
+    }
+
+    /** Filtreli tur kartları: tur ve durum NULL ise uygulanmaz (filtre SQL'de, fiksturListesi). */
+    @Transactional(readOnly = true)
+    public List<FiksturTuru> turlar(Long turnuvaId, Integer tur, String durum) {
+        Map<Integer, List<FiksturSatiri>> maclar = matchRepository.fiksturListesi(turnuvaId, tur, durum, null).stream()
                 .collect(Collectors.groupingBy(FiksturSatiri::getRoundNo, LinkedHashMap::new, Collectors.toList()));
-        Map<Integer, List<String>> baylar = matchRepository.bayGecenler(turnuvaId).stream()
+        // Durum filtresinde turun bir kısmı görünür; bay satırı yalnızca filtresiz turda anlamlı
+        Map<Integer, List<String>> baylar = durum != null ? Map.of() : matchRepository.bayGecenler(turnuvaId).stream()
                 .collect(Collectors.groupingBy(BaySatiri::getRoundNo,
                         Collectors.mapping(BaySatiri::getTeamName, Collectors.toList())));
         List<FiksturTuru> sonuc = new ArrayList<>();

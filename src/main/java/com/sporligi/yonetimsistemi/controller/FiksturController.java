@@ -1,6 +1,8 @@
 package com.sporligi.yonetimsistemi.controller;
 
+import com.sporligi.yonetimsistemi.entity.MatchStatus;
 import com.sporligi.yonetimsistemi.entity.Tournament;
+import com.sporligi.yonetimsistemi.repository.MatchRepository;
 import com.sporligi.yonetimsistemi.repository.TournamentRepository;
 import com.sporligi.yonetimsistemi.service.BusinessRuleException;
 import com.sporligi.yonetimsistemi.service.FixtureService;
@@ -30,9 +32,11 @@ public class FiksturController {
     private final FixtureService fixtureService;
     private final StandingService standingService;
     private final TournamentRepository tournamentRepository;
+    private final MatchRepository matchRepository;
 
     public FiksturController(FixtureService fixtureService, StandingService standingService,
-                             TournamentRepository tournamentRepository) {
+                             TournamentRepository tournamentRepository, MatchRepository matchRepository) {
+        this.matchRepository = matchRepository;
         this.fixtureService = fixtureService;
         this.standingService = standingService;
         this.tournamentRepository = tournamentRepository;
@@ -49,11 +53,30 @@ public class FiksturController {
     }
 
     @GetMapping("/turnuva/{id}/fikstur")
-    public String fikstur(@PathVariable Long id, Model model) {
+    public String fikstur(@PathVariable Long id,
+                          @RequestParam(required = false) Integer tur,
+                          @RequestParam(required = false) String durum,
+                          Model model) {
         Tournament t = tournamentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turnuva bulunamadı: " + id));
-        return goster(t, model);
+        // Geçersiz durum değeri filtresiz sayılır (başvurulardaki ?durum= ile aynı davranış)
+        String d = durum != null && DURUMLAR.contains(durum) ? durum : null;
+        model.addAttribute("seciliTur", tur);
+        model.addAttribute("seciliDurum", d);
+        model.addAttribute("ozet", matchRepository.planlamaOzeti(id));
+        model.addAttribute("durumSayilari", matchRepository.durumSayilari(id, tur));
+        // Tur numarasına göre: tur seçimi ve tur başlığındaki tarihler
+        model.addAttribute("turBilgileri", matchRepository.turBilgileri(id).stream()
+                .collect(java.util.stream.Collectors.toMap(com.sporligi.yonetimsistemi.dto.TurBilgisi::getRoundNo,
+                        b -> b, (a, b) -> a, java.util.LinkedHashMap::new)));
+        model.addAttribute("turlar", fixtureService.turlar(id, tur, d));
+        model.addAttribute("turnuvalar", tournamentRepository.findAllByOrderByStartDateDescIdDesc());
+        model.addAttribute("seciliTurnuva", t);
+        return "turnuva/fikstur";
     }
+
+    private static final java.util.Set<String> DURUMLAR = java.util.Arrays.stream(MatchStatus.values())
+            .map(Enum::name).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     /**
      * devre: TEK | CIFT. karistir: takım sırası rastgele bir seed ile karıştırılır.

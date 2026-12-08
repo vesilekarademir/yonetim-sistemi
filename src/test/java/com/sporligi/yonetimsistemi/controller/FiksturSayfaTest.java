@@ -48,6 +48,7 @@ class FiksturSayfaTest {
                     RESTART IDENTITY CASCADE""");
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B'), ('Takim C'), ('Takim D')");
         jdbc.update("INSERT INTO venues (name, capacity) VALUES ('Saha 1', 100)");
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL'), (1, 'BASKETBOL'), (1, 'VOLEYBOL')");
         uclu = jdbc.queryForObject("""
                 INSERT INTO tournaments (name, sport_type, start_date, end_date)
                 VALUES ('Uclu Lig', 'VOLEYBOL', CURRENT_DATE - 5, CURRENT_DATE + 40) RETURNING id""", Long.class);

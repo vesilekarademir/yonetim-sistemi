@@ -6,13 +6,13 @@
 --
 -- Tüm satırlar V3 trigger'larından (SL001/SL002/SL003) ve kısıtlardan geçer; trigger kapatılmaz.
 --
--- İçerik: 8 takım, 3 saha, 96 oyuncu (takım başına 12), 3 transfer,
+-- İçerik: 8 takım, 3 saha (spor uygunluklarıyla), 96 oyuncu (takım başına 12), 3 transfer,
 --   3 turnuva (futbol 8 takım / basketbol 4+1 / voleybol başvuru aşamasında),
 --   futbol: 1-5. tur OYNANDI, 6. tur PLANLANDI (bir maç IPTAL), 7. tur TASLAK,
 --   basketbol: 2 tur OYNANDI. Oyuncu gol/sayı toplamı her maçta takım skoruna eşittir.
 
 TRUNCATE player_match_stats, match_results, matches, tournament_teams, team_players,
-         tournaments, venues, players, teams
+         tournaments, venue_sports, venues, players, teams
     RESTART IDENTITY CASCADE;
 
 INSERT INTO teams (id, name, faculty_or_city) VALUES
@@ -29,6 +29,13 @@ INSERT INTO venues (id, name, campus_location, capacity) VALUES
     (1, 'Merkez Kampüs Stadı', 'Merkez Kampüs', 1500),
     (2, 'Kapalı Spor Salonu', 'Merkez Kampüs', 800),
     (3, 'Çim Saha 2', 'Kezer Kampüsü', 300);
+
+-- Saha-spor uyumu (V7, SL007): açık sahalar futbola, kapalı salon basketbol ve voleybola uygun
+INSERT INTO venue_sports (venue_id, sport_type) VALUES
+    (1, 'FUTBOL'),
+    (2, 'BASKETBOL'),
+    (2, 'VOLEYBOL'),
+    (3, 'FUTBOL');
 
 INSERT INTO players (id, first_name, last_name, student_number) VALUES
     (1, 'Onur', 'Yıldız', '20260001'),
