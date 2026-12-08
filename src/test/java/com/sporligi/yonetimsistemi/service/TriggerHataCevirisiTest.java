@@ -183,6 +183,55 @@ class TriggerHataCevirisiTest extends VeritabaniTestiTemel {
                 .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL009_MESAJ));
     }
 
+    private void istatistik(long mac, long oyuncu, long takim, int gol, String puan) {
+        jdbc.update("INSERT INTO player_match_stats (match_id, player_id, team_id, goals, rating) VALUES (?, ?, ?, ?, ?::numeric)",
+                mac, oyuncu, takim, gol, puan);
+    }
+
+    private long ilkSkor(long mac) {
+        return jdbc.queryForObject("SELECT home_score FROM match_results WHERE match_id = ?", Long.class, mac);
+    }
+
+    @Test
+    @DisplayName("SL010: oyuncu gol toplamı skoru tutmuyor; kontrol COMMIT'te (ertelenmiş) yapılır")
+    void sl010Commit() {
+        long mac = istatistikMaci();   // Lig (futbol), A–B; oyuncu 2 A kadrosunda
+        // Tek transaction, servis atlanarak: sonuç 2-0 ama oyuncu toplamı 1
+        assertThat(cevir(() -> tx().executeWithoutResult(s -> {
+            jdbc.update("INSERT INTO match_results (match_id, home_score, away_score) VALUES (?, 2, 0)", mac);
+            istatistik(mac, OYUNCU_AKTIF, A, 1, "7");
+        }))).hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL010_MESAJ));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM match_results", Long.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("SL010 DEFERRABLE: ara adımda toplam tutmasa da son durum tutarlıysa COMMIT başarılı")
+    void sl010AraAdim() {
+        long mac = istatistikMaci();
+        tx().executeWithoutResult(s -> {
+            istatistik(mac, OYUNCU_AKTIF, A, 1, "7");
+            jdbc.update("INSERT INTO match_results (match_id, home_score, away_score) VALUES (?, 2, 0)", mac); // ara adım: 1 ≠ 2
+            jdbc.update("UPDATE player_match_stats SET goals = 2 WHERE match_id = ?", mac);                  // son durum: 2 = 2
+        });
+        assertThat(ilkSkor(mac)).isEqualTo(2);
+
+        // Sonradan tek cümlelik (autocommit) tutarsız güncellemeler reddedilir
+        assertThat(cevir(() -> jdbc.update("UPDATE match_results SET home_score = 3 WHERE match_id = ?", mac)))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.SL010_MESAJ));
+        // Maçın tüm istatistiği silinirse kontrol dışı kalır (istatistik zorunluluğu serviste)
+        assertThat(jdbc.update("DELETE FROM player_match_stats WHERE match_id = ?", mac)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Performans puanı 0,5 adımlı olmalı (ck_player_match_stats_rating_step)")
+    void puanAdimi() {
+        long mac = istatistikMaci();
+        assertThat(cevir(() -> istatistik(mac, OYUNCU_AKTIF, A, 0, "7.3")))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage(DbErrorTranslator.PUAN_ADIMI_MESAJ));
+        istatistik(mac, OYUNCU_AKTIF, A, 0, "7.5");
+        assertThat(jdbc.queryForObject("SELECT rating::text FROM player_match_stats", String.class)).isEqualTo("7.5");
+    }
+
     @Test
     @DisplayName("Tanınmayan DB hatası çevrilmez (ör. ck_matches_teams_differ)")
     void taninmayanHata() {

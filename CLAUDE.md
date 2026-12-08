@@ -48,6 +48,7 @@ Migration'lar:
 - `V6__same_round_trigger.sql`: `trg_matches_same_round` (SL006, takım kilidi 4242)
 - `V7__venue_sports.sql`: `venue_sports` (saha × uygun spor türü) ve `trg_matches_venue_sport` (SL007)
 - `V8__match_result_rules.sql`: `trg_match_results_rules` (SL008, SL009)
+- `V9__match_stats_rules.sql`: `ck_player_match_stats_rating_step` (puan 0,5 adım; mevcut puanlar yuvarlanır) ve ertelenmiş (`DEFERRABLE INITIALLY DEFERRED`) constraint trigger'lar `trg_player_match_stats_tutarlilik`, `trg_match_results_tutarlilik` (SL010)
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -59,7 +60,7 @@ Migration'lar:
   - Turnuvada iptal edilmemiş maç varsa (fikstür oluşmuşsa) yeni başvuru alınmaz ve durum değiştirilemez. "Maçı olan onaylı takım reddedilemez" kuralı bunun özel hâlidir.
   - Tamamlanmış turnuvaya (bitiş tarihi geçmiş) başvuru yapılamaz; kural bugünün tarihine bağlı olduğu için yalnızca serviste.
   - Test verisinde başvurular maçlardan **önce** eklenmelidir; aksi halde trigger SL004 verir.
-- `player_match_stats.goals` futbolda gol, basketbol ve voleybolda sayı anlamına gelir. `rating` 1–10 arasıdır (NUMERIC(3,1) → `BigDecimal`).
+- `player_match_stats.goals` futbolda gol, basketbol ve voleybolda sayı anlamına gelir. `rating` 1–10 arasıdır ve 0,5 adımlıdır (NUMERIC(3,1) → `BigDecimal`).
 - **Trigger hata kodları** (servis bu kodları yakalayıp Türkçe mesaja çevirir):
   - `SL001`: Takım aynı turnuvada aynı gün ikinci maça çıkıyor. TASLAK maçlar tarih atandıkları anda kontrol edilir; tarihsiz ve IPTAL maçlar kontrol dışıdır.
   - `SL002`: İstatistik satırındaki takım o maçta oynamıyor.
@@ -70,11 +71,12 @@ Migration'lar:
   - `SL007`: İptal edilmemiş maçın sahası turnuvanın spor türüne uygun değil (`venue_sports`). Sahasız maç kontrol dışı.
   - `SL008`: Basketbol maçının sonucu berabere.
   - `SL009`: Voleybol sonucu 3-0, 3-1, 3-2 ya da tersi değil (skor set sayısıdır).
+  - `SL010`: Futbol/basketbolda oyuncu gol/sayı toplamı takım skoruna eşit değil. Ertelenmiş trigger; yalnızca sonucu ve en az bir istatistik satırı olan maçta denetlenir (istatistik zorunluluğu yalnızca serviste). Servis, hatayı çevirebilmek için yazımdan sonra `SET CONSTRAINTS … IMMEDIATE` çalıştırır.
   - Advisory lock anahtar alanları: 4242 takım (SL001, SL006), 4243 turnuva (başvurular, fikstür üretimi ve toplu otomatik planlama kaydı). Elle tek maç planlama turnuva kilidi almaz.
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
-- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar ve kodlar: SL001–SL009, `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
+- **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar ve kodlar: SL001–SL010, `ck_player_match_stats_rating_step`, `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
 - **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
-- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (80 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (89 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -121,7 +123,7 @@ Komutlar PowerShell'de, proje kökünden çalıştırılır:
 
 ## Mevcut durum ve yol haritası
 Güncel durum:
-- Şema V1–V8 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
+- Şema V1–V9 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım, saha ve turnuva adları tekildir (turnuvada büyük-küçük harf farkı gözetilmez).
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
@@ -149,7 +151,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12a tamamlandı. 16. adım 12 ile birleştirildi (12b). Kalan sıra: 12b → 13 → 14 → 15 → 17 → 18 → 19 → 20 → 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b) tamamlandı. 16. adım 12 ile birleştirildi. Kalan sıra: 13 → 14 → 15 → 17 → 18 → 19 → 20 → 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -175,15 +177,17 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Önizleme yalnızca okur; kayıt önizlenen atamaları (`macId|tarih|saat|sahaId`) 4243 kilidi altında `MatchService.planla` ile yeniden doğrular; biri geçmezse tamamı geri alınır ("Önizlemeden sonra fikstür değişti; önizlemeyi yenileyin.").
   - Test yardımcıları her maçı yeni bir tura yazar (SL006); test sahaları her spora uygundur (`venue_sports`).
   - 258/258 JUnit testi (`OtomatikPlanlayiciTest` 18, `PlanlamaServiceTest` 13, `PlanlamaSayfaTest` 12, ek SL006/SL007 testleri) ve 69/69 psql testi geçti.
-- [ ] 12. Maç sonucu ve oyuncu istatistiği girişi (16. adım bununla birleşti). İki alt adım; aradaki onay beklenir.
+- [x] 12. Maç sonucu ve oyuncu istatistiği girişi (16. adım bununla birleşti). İki alt adım; aradaki onay beklenir.
   - [x] 12a. Skor girişi: `MatchResultService` (`sonucGir`, `sonucDuzelt`), `MacController`, `/mac/{id}` ve `/mac/{id}/sonuc`, V8 (SL008 basketbolda beraberlik yok, SL009 voleybolda yalnızca 3-0/3-1/3-2 ve tersleri).
     - Sonuç yalnızca PLANLANDI maça girilir; INSERT ve OYNANDI geçişi tek transaction. Düzeltme yalnızca OYNANDI maçta. Tarihi gelmemiş maça sonuç girilmez (yalnızca serviste, `Clock` bean'i; testlerde `@Primary` sabit saat).
     - Maç satırı `MatchRepository.kilitliBul` (FOR UPDATE) ile kilitlenir; eşzamanlı ikinci giriş "yalnızca planlanmış maça" hatası alır.
     - 291/291 JUnit testi (`MatchResultServiceTest` 22, `MacSayfaTest` 9, `TriggerHataCevirisiTest` +2) ve 80/80 psql testi geçti.
-  - [ ] 12b. Oyuncu istatistikleri: aynı formda maç tarihindeki kadrolar (`joined_at <= tarih AND (left_at IS NULL OR left_at > tarih)`), oyuncu başına oynadı / gol-sayı / asist / puan (1–10, 0,5 adım; oynayana zorunlu).
+  - [x] 12b. Oyuncu istatistikleri: aynı formda maç tarihindeki kadrolar (`joined_at <= tarih AND (left_at IS NULL OR left_at > tarih)`), oyuncu başına oynadı / gol-sayı / asist / puan (1–10, 0,5 adım; oynayana zorunlu).
     - Futbol ve basketbolda oyuncu toplamı takım skoruna eşit (voleybol muaf): V9'da DEFERRABLE constraint trigger (SL010) + serviste aynı kontrol + maç kilidi. Kendi kalesine gol kapsam dışı.
     - V9'da `rating * 2` tam sayı CHECK'i; seed puanları 0,5 adıma yuvarlanır (form trendleri korunur; dev DB sıfırlanır).
     - Skor ve istatistik tek transaction. Detayda "Gol: …" (basketbol/voleybolda "Sayı"), asistler ve en yüksek puanlı oyuncu. Seed maçının düzeltme formu değişiklik yapılmadan kaydedilebilmeli.
+    - Düzeltmede eski istatistikler toplu JPQL DELETE ile silinir, yenileri eklenir (Hibernate flush'ta INSERT'i DELETE'ten önce yazar).
+    - 306/306 JUnit testi (`MatchResultServiceTest` 31, `MacSayfaTest` 12, `TriggerHataCevirisiTest` 15) ve 89/89 psql testi geçti. Seed'deki 408 puanın 316'sı yuvarlandı; trendler korundu.
 - [ ] 13. G/B/M istatistikleri (native SQL, JOIN ve aggregate): takım bazında ev ve deplasman ayrı G/B/M, gol ortalaması ve son 5 maç formu. Ekran: takım detay sayfası.
 - [ ] 14. Takım ve oyuncu yönetimi: takım listeleme/düzenleme, oyuncu ekleme, aktif kadro görüntüleme. `TeamPlayerRepository` eklenir.
   - Aynı adlı takım eklenince şu an `uq_teams_name` yüzünden 500 sayfası açılıyor; formda "Bu adla bir takım zaten var." mesajı gösterilecek.

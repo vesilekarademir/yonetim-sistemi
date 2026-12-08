@@ -921,3 +921,28 @@ body.sl-body {
     font-size: 1.75rem;
     min-width: 5rem;
 }
+
+/* Maç detayında oyuncu istatistikleri */
+.sl-mac-istatistik {
+    border-top: 1px solid var(--sl-cizgi);
+}
+
+.sl-alt-baslik {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--sl-ana);
+    margin-bottom: 0.4rem;
+}
+
+.sl-yildiz {
+    color: var(--sl-vurgu);
+}
+
+/* Sonuç formundaki oyuncu istatistik tablosu: dar sayı kutuları */
+.sl-istatistik-tablo td {
+    vertical-align: middle;
+}
+
+.sl-istatistik-tablo input[type=number] {
+    width: 5rem;
+}

@@ -67,6 +67,32 @@
                     </div>
                 </div>
 
+                <!-- Oyuncu istatistikleri (PlayerMatchStatRepository: string_agg + GROUP BY takım) -->
+                <div class="sl-kart-govde sl-mac-istatistik" th:if="${mac.status == 'OYNANDI'}">
+                    <div class="row g-3">
+                        <div class="col-md-6" th:each="taraf : ${ {'ev', 'dep'} }"
+                             th:with="o=${taraf == 'ev'} ? ${evOzeti} : ${depOzeti},
+                                      takimAdi=${taraf == 'ev'} ? ${mac.homeTeam} : ${mac.awayTeam}">
+                            <h2 class="sl-alt-baslik" th:text="${takimAdi}">Takım</h2>
+                            <p class="mb-1">
+                                <strong th:text="|${birim}:|">Gol:</strong>
+                                <span th:text="${o != null and o.golcular != null} ? ${o.golcular} : '—'">Ali Yılmaz 2, Can Demir 1</span>
+                            </p>
+                            <p class="mb-0">
+                                <strong>Asist:</strong>
+                                <span th:text="${o != null and o.asistler != null} ? ${o.asistler} : '—'">Ali Yılmaz 1</span>
+                            </p>
+                            <p class="sl-aciklama mb-0" th:if="${o == null}">Oyuncu istatistiği girilmemiş.</p>
+                        </div>
+                    </div>
+                    <p class="mt-3 mb-0" th:if="${macinOyuncusu != null}">
+                        <i class="bi bi-star-fill sl-yildiz"></i>
+                        <strong>Maçın oyuncusu:</strong>
+                        <span th:text="${macinOyuncusu.adlar}">Ali Yılmaz (Anadolu FK)</span>
+                        <span class="sl-aciklama" th:text="|· puan ${#numbers.formatDecimal(macinOyuncusu.puan, 1, 1, 'COMMA')}|">· puan 8,5</span>
+                    </p>
+                </div>
+
                 <div class="sl-kart-alt" th:if="${sonucEngeli != null}">
                     <i class="bi bi-info-circle"></i> <span th:text="${sonucEngeli}">Maçın tarihi henüz gelmedi.</span>
                 </div>

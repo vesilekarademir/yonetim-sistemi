@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5), 11 (V6 aynı tur SL006, V7 saha-spor SL007) ve 12a (V8 sonuç kuralları SL008, SL009) kısıt ve trigger testleri.
+-- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009) ve 12b (V9 SL010, 0,5 adım) kısıt ve trigger testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -145,11 +145,11 @@ SELECT pg_temp.t(68,'Saha-spor V7','IPTAL → PLANLANDI uygunsuz sahayla',      
 SELECT pg_temp.t(69,'Saha-spor V7','Geçersiz spor türü TENIS',                            'ck_venue_sports_sport_type', 'INSERT INTO venue_sports VALUES (9001, ''TENIS'')');
 
 -- ---------------- Maç sonucu kuralları (V8: SL008, SL009) ----------------
--- 9064: T5 basketbol, A–B. 9006: T1 futbol, C–D. Trigger yalnızca turnuvanın spor türüne bakar.
+-- 9064: T5 basketbol, A–B. 9004: T2 futbol, A–C. Trigger yalnızca turnuvanın spor türüne bakar.
 SELECT pg_temp.t(70,'Sonuç V8','Basketbol berabere 80-80',                               'SL008', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9064, 80, 80)');
 SELECT pg_temp.t(71,'Sonuç V8','Basketbol 81-80',                                        'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9064, 81, 80)');
 SELECT pg_temp.t(72,'Sonuç V8','UPDATE: basketbol skoru 81-81 yapılır',                  'SL008', 'UPDATE match_results SET away_score = 81 WHERE match_id = 9064');
-SELECT pg_temp.t(73,'Sonuç V8','Futbol beraberlik 1-1 serbest',                          'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9006, 1, 1)');
+SELECT pg_temp.t(73,'Sonuç V8','Futbol beraberlik 1-1 serbest (T2, A–C, istatistiksiz)',  'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9004, 1, 1)');
 SELECT pg_temp.t(74,'Sonuç V8','Futbol negatif skor',                                    'ck_match_results_scores', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9005, -1, 0)');
 SELECT pg_temp.t(75,'Sonuç V8','T6 voleybol turnuvası ve TASLAK maç (hazırlık)',         'OK',    'INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES (9006, ''T6 Test Turnuvası'', ''VOLEYBOL'', ''2026-12-01'', ''2026-12-31''); ' || pg_temp.m(9075,9006,9001,9002,NULL,NULL,NULL,'TASLAK'));
 SELECT pg_temp.t(76,'Sonuç V8','Voleybol 3-3',                                           'SL009', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 3, 3)');
@@ -157,6 +157,21 @@ SELECT pg_temp.t(77,'Sonuç V8','Voleybol 2-1 (kazanan 3 set almamış)',       
 SELECT pg_temp.t(78,'Sonuç V8','Voleybol 4-0',                                           'SL009', 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 4, 0)');
 SELECT pg_temp.t(79,'Sonuç V8','Voleybol 2-3',                                           'OK',    'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9075, 2, 3)');
 SELECT pg_temp.t(80,'Sonuç V8','UPDATE: voleybol skoru 3-3 yapılır',                     'SL009', 'UPDATE match_results SET home_score = 3 WHERE match_id = 9075');
+
+-- ---------------- Oyuncu istatistiği kuralları (V9: SL010, 0,5 adım) ----------------
+-- 9006: T1 futbol, C–D, 10.12; P3 C adına 2 gol (senaryo 31), sonuç yok.
+-- SL010 ertelenmiş (DEFERRABLE INITIALLY DEFERRED): her senaryo ertelemeyi açıkça kurar, sonda
+-- SET CONSTRAINTS ALL IMMEDIATE ile bekleyen kontrolleri o anda çalıştırır (COMMIT'in yerine).
+SELECT pg_temp.t(81,'İstatistik V9','Puan 7.3 (0,5 adım değil)',                       'ck_player_match_stats_rating_step', 'INSERT INTO player_match_stats (match_id, player_id, team_id, rating) VALUES (9005, 9003, 9003, 7.3)');
+SELECT pg_temp.t(82,'İstatistik V9','UPDATE: P3''ün M3 puanı 8.4 yapılır',              'ck_player_match_stats_rating_step', 'UPDATE player_match_stats SET rating = 8.4 WHERE match_id = 9006 AND player_id = 9003');
+SELECT pg_temp.t(83,'İstatistik V9','M3 sonucu 2-0 (C toplamı 2, D 0) → tutarlı',       'OK',    'SET CONSTRAINTS ALL DEFERRED; INSERT INTO match_results (match_id, home_score, away_score) VALUES (9006, 2, 0); SET CONSTRAINTS ALL IMMEDIATE');
+SELECT pg_temp.t(84,'İstatistik V9','P3''ün golü 3 yapılır (skor 2)',                    'SL010', 'SET CONSTRAINTS ALL DEFERRED; UPDATE player_match_stats SET goals = 3 WHERE match_id = 9006 AND player_id = 9003; SET CONSTRAINTS ALL IMMEDIATE');
+SELECT pg_temp.t(85,'İstatistik V9','Skor 1-0 yapılır (C toplamı 2)',                   'SL010', 'SET CONSTRAINTS ALL DEFERRED; UPDATE match_results SET home_score = 1 WHERE match_id = 9006; SET CONSTRAINTS ALL IMMEDIATE');
+SELECT pg_temp.t(86,'İstatistik V9','Ara adımda tutarsız, sonda tutarlı: skor 3-0, sonra P3 golü 3', 'OK', 'SET CONSTRAINTS ALL DEFERRED; UPDATE match_results SET home_score = 3 WHERE match_id = 9006; UPDATE player_match_stats SET goals = 3 WHERE match_id = 9006 AND player_id = 9003; SET CONSTRAINTS ALL IMMEDIATE');
+SELECT pg_temp.t(87,'İstatistik V9','Aynı ara adım ertelemeden (IMMEDIATE) yapılırsa',   'SL010', 'SET CONSTRAINTS ALL IMMEDIATE; UPDATE match_results SET home_score = 4 WHERE match_id = 9006; UPDATE player_match_stats SET goals = 4 WHERE match_id = 9006 AND player_id = 9003');
+SELECT pg_temp.t(88,'İstatistik V9','Voleybolda toplam kontrolü yok: T6 maçına (2-3) P1 B adına 25 sayı', 'OK', 'SET CONSTRAINTS ALL DEFERRED; INSERT INTO venue_sports VALUES (9002, ''VOLEYBOL''); UPDATE matches SET status = ''PLANLANDI'', venue_id = 9002, match_date = ''2026-12-22'', match_time = ''15:00'' WHERE id = 9075; INSERT INTO player_match_stats (match_id, player_id, team_id, goals, rating) VALUES (9075, 9001, 9002, 25, 8.5); SET CONSTRAINTS ALL IMMEDIATE');
+SELECT pg_temp.t(89,'İstatistik V9','Maçın tüm istatistiği silinir → kontrol dışı (zorunluluk serviste)', 'OK', 'SET CONSTRAINTS ALL DEFERRED; DELETE FROM player_match_stats WHERE match_id = 9006; SET CONSTRAINTS ALL IMMEDIATE');
+SET CONSTRAINTS ALL DEFERRED;
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,
        CASE WHEN gercek = beklenen OR gercek LIKE beklenen || ' %' OR gercek LIKE '% ' || beklenen

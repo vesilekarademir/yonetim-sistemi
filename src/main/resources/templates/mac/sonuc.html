@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Sonuç girişi (PLANLANDI) / düzeltmesi (OYNANDI). Kurallar MatchResultService'te; hata formun üstünde, değerler korunur. -->
+<!-- Sonuç ve oyuncu istatistiği girişi (PLANLANDI) / düzeltmesi (OYNANDI). Kurallar MatchResultService'te;
+     hata formun üstünde, girilen değerler korunur. Kadro maç tarihine göredir (transfer olan oyuncu doğru takımda). -->
 <html lang="tr" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'fikstur')}">
 <head>
@@ -7,67 +8,149 @@
 </head>
 <body>
 <main th:with="etiket=${turnuva.sportType == 'VOLEYBOL'} ? 'Set' : 'Skor'">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="sl-sayfa-baslik">
-                <h1 th:text="${duzeltme} ? 'Sonucu Düzelt' : 'Sonuç Gir'">Sonuç Gir</h1>
-                <p>
-                    <a class="sl-baslik-link" th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}"
-                       th:text="${turnuva.name}">Turnuva</a> · <th:block th:text="|Tur ${mac.roundNo}|">Tur 1</th:block>
-                    <th:block th:if="${mac.matchDate != null}"
-                              th:text="| · ${#temporals.format(mac.matchDate, 'dd.MM.yyyy')}|"></th:block>
-                </p>
+    <div class="sl-sayfa-baslik">
+        <h1 th:text="${duzeltme} ? 'Sonucu Düzelt' : 'Sonuç Gir'">Sonuç Gir</h1>
+        <p>
+            <a class="sl-baslik-link" th:href="@{/turnuva/{id}/fikstur(id=${turnuva.id},tur=${mac.roundNo})}"
+               th:text="${turnuva.name}">Turnuva</a> · <th:block th:text="|Tur ${mac.roundNo}|">Tur 1</th:block>
+            <th:block th:if="${mac.matchDate != null}"
+                      th:text="| · ${#temporals.format(mac.matchDate, 'dd.MM.yyyy')}|"></th:block>
+        </p>
+    </div>
+
+    <form method="post" th:action="@{/mac/{id}/sonuc(id=${mac.id})}" class="sl-form" novalidate>
+        <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div th:text="${formHatasi}">Basketbol maçı berabere bitemez.</div>
+        </div>
+
+        <!-- Skor -->
+        <section class="sl-kart mb-3">
+            <div class="sl-kart-baslik">
+                <div class="sl-tur-mac sl-planla-mac">
+                    <span class="sl-takim-ev" th:text="${mac.homeTeam}">Ev</span>
+                    <span class="sl-skor">vs</span>
+                    <span class="sl-takim-dep" th:text="${mac.awayTeam}">Deplasman</span>
+                </div>
             </div>
-
-            <div class="sl-kart">
-                <div class="sl-kart-baslik">
-                    <div class="sl-tur-mac sl-planla-mac">
-                        <span class="sl-takim-ev" th:text="${mac.homeTeam}">Ev</span>
-                        <span class="sl-skor">vs</span>
-                        <span class="sl-takim-dep" th:text="${mac.awayTeam}">Deplasman</span>
+            <div class="sl-kart-govde">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label for="ev" class="form-label" th:text="|${mac.homeTeam} · ${etiket}|">Ev · Skor</label>
+                        <input type="number" id="ev" name="ev" class="form-control" min="0" data-skor="ev"
+                               th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${ev}" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="dep" class="form-label" th:text="|${mac.awayTeam} · ${etiket}|">Deplasman · Skor</label>
+                        <input type="number" id="dep" name="dep" class="form-control" min="0" data-skor="dep"
+                               th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${dep}" required>
                     </div>
                 </div>
-                <div class="sl-kart-govde">
-                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill"></i>
-                        <div th:text="${formHatasi}">Basketbol maçı berabere bitemez.</div>
+                <div class="form-text mt-2" th:switch="${turnuva.sportType}">
+                    <th:block th:case="'BASKETBOL'">Basketbolda beraberlik yoktur. Oyuncu sayılarının toplamı takım skoruna eşit olmalı.</th:block>
+                    <th:block th:case="'VOLEYBOL'">Kazanılan set sayısı: geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleri. Oyuncu istatistiği isteğe bağlıdır; sayı toplamı set skoruyla karşılaştırılmaz.</th:block>
+                    <th:block th:case="*">Beraberlik girilebilir. Oyuncu gollerinin toplamı takım skoruna eşit olmalı (kendi kalesine gol kapsam dışı).</th:block>
+                </div>
+            </div>
+        </section>
+
+        <!-- Oyuncu istatistikleri: ev sahibi ve deplasman -->
+        <div class="row g-3">
+            <div class="col-xl-6" th:each="taraf : ${ {'ev', 'dep'} }"
+                 th:with="satirlar=${taraf == 'ev'} ? ${evSatirlari} : ${depSatirlari},
+                          takimAdi=${taraf == 'ev'} ? ${mac.homeTeam} : ${mac.awayTeam}">
+                <section class="sl-kart h-100" th:attr="data-taraf=${taraf}">
+                    <div class="sl-kart-baslik">
+                        <h2 th:text="${takimAdi}">Takım</h2>
+                        <span class="sl-aciklama" th:if="${toplamKurali}">
+                            Oyuncu toplamı: <strong data-toplam>0</strong>
+                        </span>
                     </div>
-
-                    <form method="post" th:action="@{/mac/{id}/sonuc(id=${mac.id})}" class="sl-form" novalidate>
-                        <div class="row g-3">
-                            <div class="col-sm-6">
-                                <label for="ev" class="form-label" th:text="|${mac.homeTeam} · ${etiket}|">Ev · Skor</label>
-                                <input type="number" id="ev" name="ev" class="form-control" min="0"
-                                       th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${ev}" required>
-                            </div>
-                            <div class="col-sm-6">
-                                <label for="dep" class="form-label" th:text="|${mac.awayTeam} · ${etiket}|">Deplasman · Skor</label>
-                                <input type="number" id="dep" name="dep" class="form-control" min="0"
-                                       th:max="${turnuva.sportType == 'VOLEYBOL'} ? 3" th:value="${dep}" required>
-                            </div>
-                        </div>
-                        <div class="form-text mt-2" th:switch="${turnuva.sportType}">
-                            <th:block th:case="'BASKETBOL'">Basketbolda beraberlik yoktur.</th:block>
-                            <th:block th:case="'VOLEYBOL'">Kazanılan set sayısı: geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleri.</th:block>
-                            <th:block th:case="*">Beraberlik girilebilir.</th:block>
-                        </div>
-
-                        <div class="sl-form-butonlar">
-                            <a th:href="@{/mac/{id}(id=${mac.id})}" class="btn btn-outline-secondary">
-                                <i class="bi bi-arrow-left"></i> Vazgeç
-                            </a>
-                            <button type="submit" class="btn btn-sl-ana px-4">
-                                <i class="bi bi-check-lg"></i> <th:block th:text="${duzeltme} ? 'Düzeltmeyi kaydet' : 'Sonucu kaydet'">Kaydet</th:block>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-                <div class="sl-kart-alt sl-aciklama" th:unless="${duzeltme}">
-                    Sonuç kaydedilince maç "Oynandı" olur ve puan tablosuna yansır.
-                </div>
+                    <div class="sl-bos" th:if="${#lists.isEmpty(satirlar)}">Maç tarihinde bu takımın kadrosunda oyuncu yok.</div>
+                    <div class="table-responsive" th:unless="${#lists.isEmpty(satirlar)}">
+                        <table class="table sl-tablo sl-istatistik-tablo mb-0">
+                            <thead>
+                            <tr>
+                                <th scope="col">Oynadı</th>
+                                <th scope="col">#</th>
+                                <th scope="col">Oyuncu</th>
+                                <th scope="col" th:text="${birim}">Gol</th>
+                                <th scope="col">Asist</th>
+                                <th scope="col">Puan</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="s : ${satirlar}" data-satir>
+                                <td>
+                                    <input type="checkbox" class="form-check-input" name="oynadi"
+                                           th:id="|oynadi_${s.oyuncuId}|" th:value="${s.oyuncuId}" th:checked="${s.oynadi}">
+                                </td>
+                                <td th:text="${s.forma}">10</td>
+                                <td><label th:for="|oynadi_${s.oyuncuId}|" th:text="${s.ad}">Ali Yılmaz</label></td>
+                                <td><input type="number" class="form-control form-control-sm" min="0" data-gol
+                                           th:name="|gol_${s.oyuncuId}|" th:value="${s.gol}"
+                                           th:attr="aria-label=|${s.ad} ${birim}|"></td>
+                                <td><input type="number" class="form-control form-control-sm" min="0"
+                                           th:name="|asist_${s.oyuncuId}|" th:value="${s.asist}"
+                                           th:attr="aria-label=|${s.ad} asist|"></td>
+                                <td><input type="number" class="form-control form-control-sm" min="1" max="10" step="0.5"
+                                           th:name="|puan_${s.oyuncuId}|" th:value="${s.puan}"
+                                           th:attr="aria-label=|${s.ad} puan|"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             </div>
         </div>
-    </div>
+        <p class="sl-aciklama mt-2">
+            Yalnızca "Oynadı" işaretli oyuncular kaydedilir; maça çıkan her oyuncuya 1–10 arası, 0,5 adımlı puan verilir.
+        </p>
+
+        <div class="sl-form-butonlar">
+            <a th:href="@{/mac/{id}(id=${mac.id})}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Vazgeç
+            </a>
+            <button type="submit" class="btn btn-sl-ana px-4">
+                <i class="bi bi-check-lg"></i> <th:block th:text="${duzeltme} ? 'Düzeltmeyi kaydet' : 'Sonucu kaydet'">Kaydet</th:block>
+            </button>
+        </div>
+    </form>
+
+    <!-- Oyuncu toplamı canlı gösterilir; bir satıra değer girilince "Oynadı" işaretlenir. Asıl kontrol serviste ve DB'de. -->
+    <script>
+        (function () {
+            function guncelle() {
+                document.querySelectorAll('[data-taraf]').forEach(function (kart) {
+                    var toplam = 0;
+                    kart.querySelectorAll('[data-satir]').forEach(function (tr) {
+                        if (tr.querySelector('input[type=checkbox]').checked) {
+                            toplam += parseInt(tr.querySelector('[data-gol]').value || '0', 10) || 0;
+                        }
+                    });
+                    var hedef = kart.querySelector('[data-toplam]');
+                    if (hedef) {
+                        var skor = document.querySelector('[data-skor="' + kart.dataset.taraf + '"]').value;
+                        hedef.textContent = toplam + (skor !== '' ? ' / skor ' + skor : '');
+                    }
+                });
+            }
+            document.querySelectorAll('[data-satir] input:not([type=checkbox])').forEach(function (girdi) {
+                girdi.addEventListener('input', function () {
+                    var kutu = girdi.closest('tr').querySelector('input[type=checkbox]');
+                    if (girdi.value !== '' && girdi.value !== '0') {
+                        kutu.checked = true;
+                    }
+                    guncelle();
+                });
+            });
+            document.querySelectorAll('[data-satir] input[type=checkbox], [data-skor]').forEach(function (e) {
+                e.addEventListener('input', guncelle);
+                e.addEventListener('change', guncelle);
+            });
+            guncelle();
+        })();
+    </script>
 </main>
 </body>
 </html>

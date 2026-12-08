@@ -10,7 +10,7 @@ import java.util.Set;
 /**
  * Veritabanı trigger ve kısıt hatalarını Türkçe iş kuralı mesajına çevirir.
  *
- * Trigger hata kodları V3, V5, V6, V7 ve V8 migrationlarındaki RAISE ... USING ERRCODE değerleridir.
+ * Trigger hata kodları V3, V5, V6, V7, V8 ve V9 migrationlarındaki RAISE ... USING ERRCODE değerleridir.
  * Kısıt ihlallerinde (23505 tekillik, 23514 CHECK, 23503 yabancı anahtar) mesaj kısıtın adına göre seçilir.
  * PostgreSQL sürücüsü runtime scope'ta olduğu için yalnızca java.sql.SQLException ve
  * Hibernate'in ConstraintViolationException'ı kullanılır.
@@ -32,6 +32,8 @@ public class DbErrorTranslator {
     static final String SL007_MESAJ = "Seçilen saha bu turnuvanın spor türüne uygun değil.";
     static final String SL008_MESAJ = "Basketbol maçı berabere bitemez.";
     static final String SL009_MESAJ = "Voleybolda skor set sayısıdır; geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleridir.";
+    static final String SL010_MESAJ = "Oyuncuların gol/sayı toplamı takım skoruna eşit olmalı.";
+    static final String PUAN_ADIMI_MESAJ = "Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7).";
     static final String ZATEN_BASVURMUS_MESAJ = "Bu takım bu turnuvaya zaten başvurmuş.";
     static final String BASVURU_KARAR_MESAJ =
             "Başvuru kaydı tutarsız: bekleyen başvuruda karar bilgisi, onaylı başvuruda gerekçe olamaz.";
@@ -47,7 +49,8 @@ public class DbErrorTranslator {
             "ck_tournaments_sport_type", TURNUVA_SPOR_MESAJ,
             "fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ,
             "uq_tournament_teams", ZATEN_BASVURMUS_MESAJ,
-            "ck_tournament_teams_review", BASVURU_KARAR_MESAJ);
+            "ck_tournament_teams_review", BASVURU_KARAR_MESAJ,
+            "ck_player_match_stats_rating_step", PUAN_ADIMI_MESAJ);
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {
@@ -69,6 +72,7 @@ public class DbErrorTranslator {
                     case "SL007": return Optional.of(new BusinessRuleException(SL007_MESAJ, error));
                     case "SL008": return Optional.of(new BusinessRuleException(SL008_MESAJ, error));
                     case "SL009": return Optional.of(new BusinessRuleException(SL009_MESAJ, error));
+                    case "SL010": return Optional.of(new BusinessRuleException(SL010_MESAJ, error));
                     default:
                         if (KISIT_IHLALI.contains(state)) {
                             Optional<String> mesaj = kisitMesaji(constraintName, String.valueOf(sql.getMessage()));

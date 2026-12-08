@@ -14,6 +14,10 @@ public interface FiksturSatiri {
 
     String getAwayTeam();
 
+    Long getHomeTeamId();
+
+    Long getAwayTeamId();
+
     /** TASLAK | PLANLANDI | OYNANDI | IPTAL */
     String getStatus();
 

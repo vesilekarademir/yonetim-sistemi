@@ -99,6 +99,8 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
                    m.round_no     AS "roundNo",
                    ev.name        AS "homeTeam",
                    dep.name       AS "awayTeam",
+                   m.home_team_id AS "homeTeamId",
+                   m.away_team_id AS "awayTeamId",
                    m.status       AS "status",
                    m.venue_id     AS "venueId",
                    v.name         AS "venueName",

@@ -66,6 +66,11 @@ class MacSayfaTest {
                          tournaments, venues, players, teams, users
                     RESTART IDENTITY CASCADE""");
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B')");
+        jdbc.update("INSERT INTO players (first_name, last_name, student_number) VALUES ('Ali', 'Yilmaz', 'S1'), ('Can', 'Demir', 'S2'), ('Bora', 'Kaya', 'S3'), ('Cem', 'Oz', 'S4')");
+        // Cem 11.01.2027'de katılıyor: 10.01 maçının kadrosunda yok
+        jdbc.update("""
+                INSERT INTO team_players (team_id, player_id, jersey_number, joined_at) VALUES
+                    (1, 1, 10, '2026-12-01'), (1, 2, 7, '2026-12-01'), (2, 3, 9, '2026-12-01'), (2, 4, 5, '2027-01-11')""");
         jdbc.update("INSERT INTO venues (name, capacity) VALUES ('Saha 1', 100)");
         jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL'), (1, 'BASKETBOL'), (1, 'VOLEYBOL')");
         jdbc.update("""
@@ -121,51 +126,107 @@ class MacSayfaTest {
         assertThat(durum(GELECEK)).isEqualTo("PLANLANDI");
     }
 
+    /** Sonuç POST'u. oyuncular: "id:gol:puan" (oynadı işaretli). */
+    private MockHttpServletRequestBuilder sonuc(long mac, String ev, String dep, String... oyuncular) {
+        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).param("ev", ev).param("dep", dep);
+        for (String o : oyuncular) {
+            String[] p = o.split(":", -1);
+            istek.param("oynadi", p[0]).param("gol_" + p[0], p[1]).param("asist_" + p[0], "0").param("puan_" + p[0], p[2]);
+        }
+        return istek;
+    }
+
     @Test
-    @DisplayName("Sonuç girilir: yönlendirme + başarı mesajı, maç OYNANDI, puan tablosu ve detay güncellenir")
+    @DisplayName("Form iki takımın maç günündeki kadrosunu listeler (sonradan katılan oyuncu yok); birim 'Gol'")
+    void formKadro() throws Exception {
+        String form = html(get("/mac/{id}/sonuc", BUGUNKU));
+        assertThat(form).contains("Ali Yilmaz", "Can Demir", "Bora Kaya", "name=\"puan_1\"", "step=\"0.5\"",
+                "Oyuncu toplamı").doesNotContain("Cem Oz");
+        assertThat(form).containsPattern("<th scope=\"col\">Gol</th>");
+        assertThat(html(get("/mac/{id}/sonuc", BASKET))).containsPattern("<th scope=\"col\">Sayı</th>");
+    }
+
+    @Test
+    @DisplayName("Sonuç ve istatistik girilir: maç OYNANDI; detayda goller, asist yok işareti ve maçın oyuncusu")
     void sonucGir() throws Exception {
-        mvc.perform(post("/mac/{id}/sonuc", BUGUNKU).param("ev", "2").param("dep", "1"))
+        mvc.perform(sonuc(BUGUNKU, "2", "1", "1:2:8.5", "2:0:6", "3:1:7"))
                 .andExpect(redirectedUrl("/mac/" + BUGUNKU))
-                .andExpect(flash().attribute("basari", "Sonuç kaydedildi: Takim A 2 – 1 Takim B."));
+                .andExpect(flash().attribute("basari", "Sonuç kaydedildi: Takim A 2 – 1 Takim B (3 oyuncu istatistiği)."));
         assertThat(durum(BUGUNKU)).isEqualTo("OYNANDI");
 
         String detay = html(get("/mac/{id}", BUGUNKU));
-        assertThat(detay).contains("2 - 1", "Sonucu düzelt", "Oynandı");
-        assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM match_results r JOIN matches m ON m.id = r.match_id
-                 WHERE m.tournament_id = 1 AND m.status = 'OYNANDI'""", Long.class)).isEqualTo(1);
+        assertThat(detay).contains("2 - 1", "Sonucu düzelt", "Oynandı", "Ali Yilmaz 2", "Bora Kaya 1",
+                "Maçın oyuncusu:", "Ali Yilmaz (Takim A)", "puan 8,5");
+        assertThat(detay).containsPattern("<strong>Gol:</strong>\\s*<span>Ali Yilmaz 2</span>");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_match_stats WHERE match_id = ?", Long.class, BUGUNKU))
+                .isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Toplam tutmazsa hata formda; skor, işaretler ve oyuncu değerleri korunur")
+    void toplamHatasi() throws Exception {
+        String sayfa = html(sonuc(BUGUNKU, "2", "1", "1:1:8.5", "3:1:7"));
+        assertThat(sayfa).contains("Oyuncuların gol/sayı toplamı takım skoruna eşit olmalı.",
+                "Takim A: skor 2, oyuncu gol toplamı 1", "value=\"8.5\"");
+        assertThat(sayfa).containsPattern("id=\"oynadi_1\" value=\"1\" checked");
+        assertThat(sayfa).doesNotContainPattern("id=\"oynadi_2\" value=\"2\" checked");
+        assertThat(durum(BUGUNKU)).isEqualTo("PLANLANDI");
+    }
+
+    @Test
+    @DisplayName("Puan hataları ve sayı olmayan değer Türkçe mesajla gösterilir")
+    void puanHatalari() throws Exception {
+        assertThat(html(sonuc(BUGUNKU, "1", "0", "1:1:7.3", "3:0:7")))
+                .contains("Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7). (Ali Yilmaz)", "value=\"7.3\"");
+        assertThat(html(sonuc(BUGUNKU, "1", "0", "1:1:", "3:0:7")))
+                .contains("Maça çıkan her oyuncu için performans puanı girilmeli (Ali Yilmaz).");
+        assertThat(html(sonuc(BUGUNKU, "1", "0", "1:bir:7", "3:0:7")))
+                .contains("Ali Yilmaz gol/sayı: \"bir\" geçerli bir tam sayı değil.", "value=\"bir\"");
+        // Virgüllü puan da kabul edilir
+        mvc.perform(sonuc(BUGUNKU, "1", "0", "1:1:6,5", "3:0:7")).andExpect(redirectedUrl("/mac/" + BUGUNKU));
+        assertThat(jdbc.queryForObject("SELECT rating::text FROM player_match_stats WHERE player_id = 1", String.class))
+                .isEqualTo("6.5");
     }
 
     @Test
     @DisplayName("Kural hatası formun üstünde gösterilir, girilen değerler korunur (basketbol beraberlik)")
     void hataFormda() throws Exception {
-        String sayfa = html(post("/mac/{id}/sonuc", BASKET).param("ev", "77").param("dep", "77"));
+        String sayfa = html(sonuc(BASKET, "77", "77", "1:77:7", "3:77:7"));
         assertThat(sayfa).contains("Basketbol maçı berabere bitemez.", "value=\"77\"", "Basketbolda beraberlik yoktur.");
         assertThat(durum(BASKET)).isEqualTo("PLANLANDI");
     }
 
     @Test
-    @DisplayName("Voleybol formunda etiket 'Set'; geçersiz set skoru reddedilir")
+    @DisplayName("Voleybol: etiket 'Set', geçersiz set skoru reddedilir, istatistik isteğe bağlı")
     void voleybol() throws Exception {
-        assertThat(html(get("/mac/{id}/sonuc", VOLEY))).contains("Takim A · Set", "3-0, 3-1, 3-2");
-        String sayfa = html(post("/mac/{id}/sonuc", VOLEY).param("ev", "2").param("dep", "1"));
+        assertThat(html(get("/mac/{id}/sonuc", VOLEY))).contains("Takim A · Set", "3-0, 3-1, 3-2", "isteğe bağlıdır")
+                .doesNotContain("Oyuncu toplamı: <strong");
+        String sayfa = html(sonuc(VOLEY, "2", "1"));
         assertThat(sayfa).contains("Voleybolda skor set sayısıdır");
-        mvc.perform(post("/mac/{id}/sonuc", VOLEY).param("ev", "1").param("dep", "3"))
-                .andExpect(redirectedUrl("/mac/" + VOLEY));
+        mvc.perform(sonuc(VOLEY, "1", "3")).andExpect(redirectedUrl("/mac/" + VOLEY));
+        assertThat(html(get("/mac/{id}", VOLEY))).contains("Oyuncu istatistiği girilmemiş.");
     }
 
     @Test
-    @DisplayName("Düzeltme: form mevcut skorla açılır, kayıt skoru değiştirir")
+    @DisplayName("Düzeltme: form mevcut skor ve istatistiklerle açılır; değiştirmeden kaydetmek çalışır; değişiklik yazılır")
     void duzeltme() throws Exception {
-        mvc.perform(post("/mac/{id}/sonuc", BUGUNKU).param("ev", "2").param("dep", "1"));
+        mvc.perform(sonuc(BUGUNKU, "2", "1", "1:2:8.5", "3:1:7"));
         String form = html(get("/mac/{id}/sonuc", BUGUNKU));
-        assertThat(form).contains("Sonucu Düzelt", "value=\"2\"", "value=\"1\"");
+        assertThat(form).contains("Sonucu Düzelt", "value=\"8.5\"")
+                .containsPattern("id=\"oynadi_1\" value=\"1\" checked")
+                .doesNotContainPattern("id=\"oynadi_2\" value=\"2\" checked");
 
-        mvc.perform(post("/mac/{id}/sonuc", BUGUNKU).param("ev", "0").param("dep", "0"))
+        // Değişiklik yapmadan kaydet: formdaki değerlerle aynı istek
+        mvc.perform(sonuc(BUGUNKU, "2", "1", "1:2:8.5", "3:1:7"))
                 .andExpect(redirectedUrl("/mac/" + BUGUNKU))
-                .andExpect(flash().attribute("basari", "Sonuç düzeltildi: Takim A 0 – 0 Takim B."));
+                .andExpect(flash().attribute("basari", "Sonuç düzeltildi: Takim A 2 – 1 Takim B (2 oyuncu istatistiği)."));
+
+        mvc.perform(sonuc(BUGUNKU, "0", "0", "2:0:6", "3:0:5"))
+                .andExpect(redirectedUrl("/mac/" + BUGUNKU));
         assertThat(jdbc.queryForObject("SELECT home_score || '-' || away_score FROM match_results WHERE match_id = ?",
                 String.class, BUGUNKU)).isEqualTo("0-0");
+        assertThat(jdbc.queryForList("SELECT player_id FROM player_match_stats WHERE match_id = ? ORDER BY player_id",
+                Long.class, BUGUNKU)).containsExactly(2L, 3L);
     }
 
     @Test
