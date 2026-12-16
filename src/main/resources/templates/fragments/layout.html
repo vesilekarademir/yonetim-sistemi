@@ -72,8 +72,20 @@
                     </a>
                 </li>
                 <!-- Henüz olmayan sayfalar: pasif + "yakında" rozeti. Sayfa eklendikçe yukarıdaki gibi bağlantıya çevrilir. -->
-                <li th:replace="~{fragments/layout :: menuYakinda('Takımlar', 'bi-people')}"></li>
-                <li th:replace="~{fragments/layout :: menuYakinda('Oyuncular', 'bi-person-badge')}"></li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/takimlar}"
+                       th:classappend="${aktif == 'takimlar'} ? 'active'"
+                       th:attr="aria-current=${aktif == 'takimlar'} ? 'page' : null">
+                        <i class="bi bi-people"></i> Takımlar
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/oyuncular}"
+                       th:classappend="${aktif == 'oyuncular'} ? 'active'"
+                       th:attr="aria-current=${aktif == 'oyuncular'} ? 'page' : null">
+                        <i class="bi bi-person-badge"></i> Oyuncular
+                    </a>
+                </li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Sahalar', 'bi-geo-alt')}"></li>
             </ul>
         </div>

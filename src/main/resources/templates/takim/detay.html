@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<!-- Takım detayı: aktif kadro, kadro geçmişi, turnuvalar ve başvuru durumları, son 5 maç -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'takimlar')}">
+<head>
+    <title th:text="|${takim.name} · Amatör Spor Ligi|">Takım · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sl-yol">
+            <li class="breadcrumb-item"><a th:href="@{/takimlar}">Takımlar</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${takim.name}">Takım</li>
+        </ol>
+    </nav>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <div>
+                <h1 class="sl-detay-baslik" th:text="${takim.name}">Takım</h1>
+                <div class="sl-aciklama" th:text="${takim.facultyOrCity != null} ? ${takim.facultyOrCity} : 'Fakülte / bölüm belirtilmemiş'">Fakülte</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/takimlar/{id}/duzenle(id=${takim.id})}" class="btn btn-outline-secondary">
+                    <i class="bi bi-pencil"></i> Düzenle
+                </a>
+                <form th:action="@{/takimlar/{id}/sil(id=${takim.id})}" method="post" class="d-inline"
+                      th:if="${silmeEngeli == null}"
+                      onsubmit="return confirm('Takım silinsin mi? Bu işlem geri alınamaz.');">
+                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
+                </form>
+                <button type="button" class="btn btn-outline-danger" disabled
+                        th:if="${silmeEngeli != null}" th:title="${silmeEngeli}">
+                    <i class="bi bi-trash"></i> Sil
+                </button>
+            </div>
+        </div>
+        <div class="sl-kart-govde">
+            <div class="sl-mini-istatistikler sl-mini-izgara">
+                <div>
+                    <span class="sl-mini-deger" th:text="${#lists.size(aktifKadro)}">0</span>
+                    <span class="sl-mini-etiket">aktif oyuncu</span>
+                </div>
+                <div>
+                    <span class="sl-mini-deger" th:text="${#lists.size(kadroGecmisi)}">0</span>
+                    <span class="sl-mini-etiket">ayrılan oyuncu kaydı</span>
+                </div>
+                <div>
+                    <span class="sl-mini-deger" th:text="${#lists.size(turnuvalar)}">0</span>
+                    <span class="sl-mini-etiket">turnuva başvurusu</span>
+                </div>
+            </div>
+        </div>
+        <div class="sl-kart-alt" th:if="${silmeEngeli != null}" id="silmeEngeli">
+            <i class="bi bi-info-circle"></i> <span th:text="${silmeEngeli}">Silinemez.</span>
+        </div>
+    </section>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <!-- Aktif kadro -->
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <h2>Aktif kadro</h2>
+                    <a th:href="@{/oyuncular(takim=${takim.id})}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-person-badge"></i> Oyuncularda göster
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover sl-tablo" id="aktifKadro">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="sl-sayi" title="Forma numarası">#</th>
+                            <th scope="col" class="sl-metin">Oyuncu</th>
+                            <th scope="col" class="sl-metin">Katılış</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(aktifKadro)}">
+                            <td colspan="3" class="sl-bos">Aktif kadroda oyuncu yok.</td>
+                        </tr>
+                        <tr th:each="k : ${aktifKadro}">
+                            <td class="sl-sayi fw-bold" th:text="${k.forma != null} ? ${k.forma} : '—'">10</td>
+                            <td class="sl-metin"><a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a></td>
+                            <td class="sl-metin text-nowrap" th:text="${#temporals.format(k.joinedAt, 'dd.MM.yyyy')}">01.09.2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Kadro geçmişi -->
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <h2>Kadro geçmişi</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover sl-tablo" id="kadroGecmisi">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="sl-sayi">#</th>
+                            <th scope="col" class="sl-metin">Oyuncu</th>
+                            <th scope="col" class="sl-metin">Katılış</th>
+                            <th scope="col" class="sl-metin">Ayrılış</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(kadroGecmisi)}">
+                            <td colspan="4" class="sl-bos">Takımdan ayrılan oyuncu yok.</td>
+                        </tr>
+                        <tr th:each="k : ${kadroGecmisi}">
+                            <td class="sl-sayi" th:text="${k.forma != null} ? ${k.forma} : '—'">7</td>
+                            <td class="sl-metin"><a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a></td>
+                            <td class="sl-metin text-nowrap" th:text="${#temporals.format(k.joinedAt, 'dd.MM.yyyy')}">01.09.2026</td>
+                            <td class="sl-metin text-nowrap" th:text="${#temporals.format(k.leftAt, 'dd.MM.yyyy')}">10.11.2026</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <!-- Turnuvalar -->
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <h2>Turnuvalar</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover sl-tablo" id="turnuvalar">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="sl-metin">Turnuva</th>
+                            <th scope="col" class="sl-metin">Başvuru</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(turnuvalar)}">
+                            <td colspan="2" class="sl-bos">Hiçbir turnuvaya başvurmadı.</td>
+                        </tr>
+                        <tr th:each="tr : ${turnuvalar}">
+                            <td class="sl-metin">
+                                <span th:replace="~{fragments/bilesenler :: sporRozeti(${tr.sporTuru})}"></span>
+                                <a th:href="@{/turnuvalar/{id}(id=${tr.turnuvaId})}" th:text="${tr.turnuva}">Turnuva</a>
+                            </td>
+                            <td class="sl-metin">
+                                <span th:replace="~{fragments/bilesenler :: basvuruRozeti(${tr.durum})}"></span>
+                                <div class="sl-alt-metin" th:if="${tr.gerekce != null}" th:text="${tr.gerekce}">Gerekçe</div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Son 5 maç -->
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <h2>Son 5 maç</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover sl-tablo" id="sonMaclar">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="sl-metin">Tarih</th>
+                            <th scope="col" class="sl-metin">Rakip</th>
+                            <th scope="col" class="sl-sayi">Skor</th>
+                            <th scope="col" class="sl-sayi">Sonuç</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(sonMaclar)}">
+                            <td colspan="4" class="sl-bos">Oynanmış maç yok.</td>
+                        </tr>
+                        <tr th:each="m : ${sonMaclar}">
+                            <td class="sl-metin text-nowrap" th:text="${#temporals.format(m.matchDate, 'dd.MM.yyyy')}">01.11.2026</td>
+                            <td class="sl-metin">
+                                <span th:text="${m.evSahibi} ? 'vs ' + ${m.rakip} : '@ ' + ${m.rakip}"
+                                      th:title="${m.evSahibi} ? 'İç saha' : 'Deplasman'">vs Rakip</span>
+                                <div class="sl-alt-metin" th:text="${m.turnuva}">Turnuva</div>
+                            </td>
+                            <td class="sl-sayi text-nowrap">
+                                <a th:href="@{/mac/{id}(id=${m.matchId})}" th:text="|${m.atilan} - ${m.yenilen}|">2 - 1</a>
+                            </td>
+                            <td class="sl-sayi">
+                                <span class="sl-form-rozet" th:classappend="|sl-form-${m.sonuc}|" th:text="${m.sonuc}">G</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="sl-kart-alt sl-lejant">
+                    <span>vs: iç saha · @: deplasman · skor takımın gözünden (atılan - yenilen)</span>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

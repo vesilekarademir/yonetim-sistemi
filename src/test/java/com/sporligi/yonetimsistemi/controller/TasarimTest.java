@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Ortak layout, navbar, puan tablosu vurguları ve flash mesajları (spor_ligi_test). */
@@ -79,21 +80,24 @@ class TasarimTest {
 
         assertThat(html).contains("/css/app.css", "sl-navbar", "sl-footer", "Puan Durumu", "</html>");
         assertThat(html).containsPattern("class=\"nav-link active\"[^>]*aria-current=\"page\"");
-        assertThat(html.split("sl-rozet-yakinda", -1)).as("3 pasif menü (Turnuvalar 9., Fikstür 6., İstatistikler 13. adımda açıldı)").hasSize(4);
+        assertThat(html.split("sl-rozet-yakinda", -1)).as("1 pasif menü (Turnuvalar 9., Fikstür 6., İstatistikler 13., Takımlar ve Oyuncular 14. adımda açıldı)").hasSize(2);
         for (String menu : new String[]{"Turnuvalar", "Fikstür", "Takımlar", "Oyuncular", "Sahalar", "İstatistikler"}) {
             assertThat(html).contains(menu);
         }
     }
 
     @Test
-    @DisplayName("Takım ekleme sayfası layout içinde açılır; hiçbir menü aktif değildir")
+    @DisplayName("Eski /takim-ekle adresi yeni forma yönlenir; form layout içinde Takımlar menüsü aktif açılır")
     void takimEklemeSayfasi() throws Exception {
         mvc.perform(get("/takim-ekle"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/takimlar/yeni"));
+        mvc.perform(get("/takimlar/yeni"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("sl-navbar")))
                 .andExpect(content().string(containsString("Yeni Takım Ekle")))
                 .andExpect(content().string(containsString("class=\"sl-form\"")))
-                .andExpect(content().string(not(containsString("nav-link active"))));
+                .andExpect(content().string(containsString("href=\"/takimlar\"")));
     }
 
     @Test
@@ -122,9 +126,9 @@ class TasarimTest {
     @Test
     @DisplayName("Takım kaydedilince başarı mesajı flash olarak taşınır ve kutuda gösterilir")
     void flashMesaji() throws Exception {
-        mvc.perform(post("/takim-ekle").param("name", "Yeni Takim").param("facultyOrCity", "Test Fak"))
+        mvc.perform(post("/takimlar/yeni").param("ad", "Yeni Takim").param("fakulte", "Test Fak"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/"))
+                .andExpect(redirectedUrlPattern("/takimlar/*"))
                 .andExpect(flash().attribute("basari", containsString("Takım eklendi: Yeni Takim")));
 
         mvc.perform(get("/").flashAttr("basari", "Takım eklendi: Yeni Takim."))

@@ -457,3 +457,25 @@ Sorun: her takımın tarih sırasındaki sonuç dizisinde (ör. G G B G G G M) a
   - Basketbol: beraberlik sütunu yok, birim "Sayı". Tıp Aslanları – Boğaziçi Spor karşılaştırması 1 maç, 69-77, M.
   - Mobilde tablolar yatay kayıyor.
   - Maç 17'deki üçlü 7,5 eşitliği asistle bozuldu: tek "maçın oyuncusu" kaldı (psql'deki sırayla aynı).
+
+## Adım 14–15: Takım ve oyuncu yönetimi, transfer
+
+### Adım 14: Takımlar ve oyuncular
+- **Takım listesi tek native sorgu:** `TeamRepository.takimListesi`, `team_players` ve `tournament_teams` tablolarına LEFT JOIN yapar. İki JOIN satırları çoğalttığı için `COUNT(DISTINCT …) FILTER (WHERE …)` kullanılır: aktif oyuncu `left_at IS NULL`, turnuva `status = 'ONAYLANDI'`. Takım detayındaki son 5 maç V10 VIEW'undan (`v_takim_mac_sonuclari`) takımın gözünden okunur.
+- **Ad tekilliği Türkçe kurallarla serviste:** `lower(name COLLATE "tr-TR-x-icu")` karşılaştırması "HUKUK KARTALLARI" ile "Hukuk Kartalları"yı aynı ad sayar. Eskiden 500 veren `uq_teams_name` (ve `uq_players_student_number`, kadro kısıtları) artık `DbErrorTranslator` ile formda Türkçe mesaja çevrilir. Eski `/takim-ekle` adresi `/takimlar/yeni` adresine yönlendirir.
+- **Silme yalnızca bağımlılığı olmayan takımda:** `team_players` ve `tournament_teams` FK'leri `ON DELETE CASCADE` olduğundan DB kadro geçmişini ve başvuruları sessizce silerdi. Bu yüzden kural serviste (`TakimService.silmeEngeli`) uygulanır. Engel varsa buton pasif olur ve neden(ler) tek cümlede yazar.
+- **Oyuncu sorguları:** Arama Türkçe büyük-küçük harf duyarsızdır (İ/i, I/ı) ve öğrenci no ile de yapılabilir. Filtreler NULL yerine `''`/`0` alır. Sezon toplamları `GROUP BY ROLLUP (sport_type, tournament_id)` ile hesaplanır, genel toplam `HAVING GROUPING(sport_type) = 0` ile atılır; böylece futbol golü ile basketbol sayısı toplanmaz. Ortalama puan `ROUND(AVG(rating), 1)` ile SQL'de hesaplanır. Sparkline için kart yer tutucu olarak bırakıldı (19. adım).
+- **Şablon tuzağı:** Layout fragment'ının `aktif` (menü kodu) parametresi aynı adlı model değişkenini gölgeliyordu. Oyuncunun aktif kaydı bu yüzden `aktifKayit` adıyla taşınır.
+
+### Adım 15: Transfer ve kadro güncelleme
+- **Tek transaction, önce kapat sonra aç:** Eski kaydın `left_at` değeri D olur ve kayıt `saveAndFlush` ile yazılır; ardından yeni kayıt `joined_at = D` ile eklenir. Hibernate INSERT'leri UPDATE'lerden önce yazdığı için açık flush yapılmasa yeni kayıt `ux_team_players_active_player` kısıtına takılırdı. Hata olursa ikisi birlikte geri alınır.
+- **Kurallar serviste, sırayla:** aktif takım var; hedef takım farklı; tarih katılıştan sonra ve bugünden (`Clock`) ileri değil; forma hedef takımda boş; D ve sonrasında eski takım adına istatistik yok. Son kural SL003 tutarlılığı içindir: DB, `team_players` güncellenirken eski istatistikleri yeniden denetlemez. Mesaj çelişen maçları tarih ve takım adıyla sayar ("05.12.2026 Hukuk Kartalları – Ege Kaplanları").
+- **Eşzamanlılık:** Her kadro işlemi oyuncu satırını `SELECT … FOR UPDATE` (`PlayerRepository.kilitliBul`) ile kilitler. Aynı oyuncuya gelen ikinci transfer bekler, ardından yeni aktif kaydı görür ve kural hatası alır. Partial unique index'ler son savunmadır.
+- **Formlar:** Transfer, kadroya ekleme ve kadrodan çıkarma oyuncu detayındadır. Hata olursa sayfa yeniden çizilir; mesaj ilgili formun üstünde görünür ve girilen değerler korunur. Biçim hatası ("Tarih geçersiz.") ile Bean Validation mesajları da Türkçedir.
+- **Test sonuçları:**
+  - JUnit: 380/380 geçti. Yeni testler: `TakimServiceTest` 11, `OyuncuServiceTest` 7, `TransferServiceTest` 13 (her kurala bir test ve eşzamanlı iki transfer), `TakimSayfaTest` 8, `OyuncuSayfaTest` 10. `TasarimTest` yeni adreslere uyarlandı.
+  - psql testleri çalıştırılmadı (migration yok).
+- **Tarayıcı (dev seed, 8083; 8082 başka bir süreçteydi):** Tolga Şahin (Ege Kaplanları #10) ile denendi.
+  - Forma 10 dolu olduğu için reddedildi; 05.12.2026 tarihi o günkü maçın istatistiği yüzünden reddedildi. İki durumda da form değerleri korundu.
+  - 10.12.2026'da forma 21 ile Hukuk Kartalları'na transfer edildi.
+  - Ege Kaplanları'nda aktif kadro 10'a indi ve oyuncu kadro geçmişinde göründü. Hukuk Kartalları'nda aktif kadro 14'e çıktı. Liste sayıları ve oyuncu sayfası (ortalama puan 6,8) tutarlı.

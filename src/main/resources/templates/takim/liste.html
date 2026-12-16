@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Takım listesi: aktif oyuncu ve onaylı turnuva sayıları TeamRepository.takimListesi (LEFT JOIN + COUNT) -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'takimlar')}">
+<head>
+    <title>Takımlar · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Takımlar</h1>
+        <p>Kayıtlı takımlar, aktif kadroları ve katıldıkları turnuvalar</p>
+    </div>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|${#lists.size(takimlar)} takım|">8 takım</h2>
+            <a th:href="@{/takimlar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+                <i class="bi bi-plus-lg"></i> Yeni Takım
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover sl-tablo" id="takimListesi">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Takım</th>
+                    <th scope="col" class="sl-metin d-none d-md-table-cell">Fakülte / Bölüm</th>
+                    <th scope="col" class="sl-sayi" title="Aktif kadrodaki oyuncu sayısı">Aktif oyuncu</th>
+                    <th scope="col" class="sl-sayi" title="Onaylı başvurusu olan turnuva sayısı">Turnuva</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(takimlar)}">
+                    <td colspan="4" class="sl-bos">Henüz takım yok.</td>
+                </tr>
+                <tr th:each="t : ${takimlar}">
+                    <td class="sl-metin fw-semibold">
+                        <a th:href="@{/takimlar/{id}(id=${t.id})}" th:text="${t.ad}">Takım</a>
+                        <div class="sl-alt-metin d-md-none" th:text="${t.fakulte}">Fakülte</div>
+                    </td>
+                    <td class="sl-metin sl-alt-metin d-none d-md-table-cell" th:text="${t.fakulte != null} ? ${t.fakulte} : '—'">Fakülte</td>
+                    <td class="sl-sayi" th:text="${t.aktifOyuncu}">0</td>
+                    <td class="sl-sayi" th:text="${t.turnuvaSayisi}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

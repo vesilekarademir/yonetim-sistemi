@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- Oyuncu listesi: ada / öğrenci numarasına göre arama ve aktif takıma göre filtre (PlayerRepository.oyuncuListesi) -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'oyuncular')}">
+<head>
+    <title>Oyuncular · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Oyuncular</h1>
+        <p>Oyuncular, aktif takımları ve forma numaraları</p>
+    </div>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|${#lists.size(oyuncular)} oyuncu|">96 oyuncu</h2>
+            <a th:href="@{/oyuncular/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+                <i class="bi bi-plus-lg"></i> Yeni Oyuncu
+            </a>
+        </div>
+        <div class="sl-kart-govde">
+            <form th:action="@{/oyuncular}" method="get" class="sl-form row g-2 align-items-end" role="search">
+                <div class="col-md-6">
+                    <label for="arama" class="form-label">Ara</label>
+                    <input type="search" id="arama" name="arama" class="form-control" th:value="${arama}"
+                           placeholder="Ad, soyad veya öğrenci no">
+                </div>
+                <div class="col-md-4">
+                    <label for="takim" class="form-label">Takım</label>
+                    <select id="takim" name="takim" class="form-select">
+                        <option value="">Tüm oyuncular</option>
+                        <option th:each="t : ${takimlar}" th:value="${t.id}" th:text="${t.name}"
+                                th:selected="${t.id == seciliTakim}">Takım</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-sl-ana"><i class="bi bi-search"></i> Filtrele</button>
+                </div>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover sl-tablo" id="oyuncuListesi">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Oyuncu</th>
+                    <th scope="col" class="sl-metin d-none d-md-table-cell">Öğrenci no</th>
+                    <th scope="col" class="sl-metin">Takım</th>
+                    <th scope="col" class="sl-sayi" title="Forma numarası">#</th>
+                    <th scope="col" class="sl-sayi" title="İstatistiği olan maç sayısı">Maç</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(oyuncular)}">
+                    <td colspan="5" class="sl-bos">Aramaya uyan oyuncu yok.</td>
+                </tr>
+                <tr th:each="o : ${oyuncular}">
+                    <td class="sl-metin fw-semibold"><a th:href="@{/oyuncular/{id}(id=${o.id})}" th:text="${o.ad}">Oyuncu</a></td>
+                    <td class="sl-metin sl-alt-metin d-none d-md-table-cell" th:text="${o.ogrenciNo != null} ? ${o.ogrenciNo} : '—'">—</td>
+                    <td class="sl-metin">
+                        <a th:if="${o.takimId != null}" th:href="@{/takimlar/{id}(id=${o.takimId})}" th:text="${o.takim}">Takım</a>
+                        <span th:if="${o.takimId == null}" class="sl-aciklama">Takımı yok</span>
+                    </td>
+                    <td class="sl-sayi" th:text="${o.forma != null} ? ${o.forma} : '—'">—</td>
+                    <td class="sl-sayi" th:text="${o.macSayisi}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

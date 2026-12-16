@@ -34,6 +34,12 @@ public class DbErrorTranslator {
     static final String SL009_MESAJ = "Voleybolda skor set sayısıdır; geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleridir.";
     static final String SL010_MESAJ = "Oyuncuların gol/sayı toplamı takım skoruna eşit olmalı.";
     static final String PUAN_ADIMI_MESAJ = "Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7).";
+    static final String TAKIM_ADI_MESAJ = "Bu adla bir takım zaten var.";
+    static final String OGRENCI_NO_MESAJ = "Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.";
+    static final String FORMA_DOLU_MESAJ = "Bu forma numarası takımda başka bir aktif oyuncuda.";
+    static final String AKTIF_KAYIT_MESAJ = "Oyuncu zaten bir takımın aktif kadrosunda.";
+    static final String KADRO_TARIH_MESAJ = "Ayrılış tarihi katılış tarihinden önce olamaz.";
+    static final String FORMA_ARALIK_MESAJ = "Forma numarası 0 ile 99 arasında olmalı.";
     static final String ZATEN_BASVURMUS_MESAJ = "Bu takım bu turnuvaya zaten başvurmuş.";
     static final String BASVURU_KARAR_MESAJ =
             "Başvuru kaydı tutarsız: bekleyen başvuruda karar bilgisi, onaylı başvuruda gerekçe olamaz.";
@@ -42,15 +48,21 @@ public class DbErrorTranslator {
     private static final Set<String> KISIT_IHLALI = Set.of("23505", "23514", "23503");
 
     /** Tanınan kısıtlar ve Türkçe mesajları. */
-    private static final Map<String, String> KISIT_MESAJLARI = Map.of(
-            "ux_matches_venue_slot", SAHA_DOLU_MESAJ,
-            "ux_tournaments_name", TURNUVA_ADI_MESAJ,
-            "ck_tournaments_dates", TURNUVA_TARIH_MESAJ,
-            "ck_tournaments_sport_type", TURNUVA_SPOR_MESAJ,
-            "fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ,
-            "uq_tournament_teams", ZATEN_BASVURMUS_MESAJ,
-            "ck_tournament_teams_review", BASVURU_KARAR_MESAJ,
-            "ck_player_match_stats_rating_step", PUAN_ADIMI_MESAJ);
+    private static final Map<String, String> KISIT_MESAJLARI = Map.ofEntries(
+            Map.entry("ux_matches_venue_slot", SAHA_DOLU_MESAJ),
+            Map.entry("ux_tournaments_name", TURNUVA_ADI_MESAJ),
+            Map.entry("ck_tournaments_dates", TURNUVA_TARIH_MESAJ),
+            Map.entry("ck_tournaments_sport_type", TURNUVA_SPOR_MESAJ),
+            Map.entry("fk_matches_tournament", TURNUVA_MACI_VAR_MESAJ),
+            Map.entry("uq_tournament_teams", ZATEN_BASVURMUS_MESAJ),
+            Map.entry("ck_tournament_teams_review", BASVURU_KARAR_MESAJ),
+            Map.entry("ck_player_match_stats_rating_step", PUAN_ADIMI_MESAJ),
+            Map.entry("uq_teams_name", TAKIM_ADI_MESAJ),
+            Map.entry("uq_players_student_number", OGRENCI_NO_MESAJ),
+            Map.entry("ux_team_players_active_jersey", FORMA_DOLU_MESAJ),
+            Map.entry("ux_team_players_active_player", AKTIF_KAYIT_MESAJ),
+            Map.entry("ck_team_players_period", KADRO_TARIH_MESAJ),
+            Map.entry("ck_team_players_jersey", FORMA_ARALIK_MESAJ));
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {

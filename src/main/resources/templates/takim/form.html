@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Takım ekleme (takimId == null) ve düzenleme formu -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'takimlar')}">
+<head>
+    <title th:text="${takimId == null} ? 'Yeni Takım · Amatör Spor Ligi' : 'Takımı Düzenle · Amatör Spor Ligi'">Takım · Amatör Spor Ligi</title>
+</head>
+<body>
+<main th:with="yeni=${takimId == null}">
+    <div class="row justify-content-center">
+        <div class="col-lg-6 col-md-8">
+            <div class="sl-sayfa-baslik">
+                <h1 th:text="${yeni} ? 'Yeni Takım Ekle' : 'Takımı Düzenle'">Yeni Takım Ekle</h1>
+                <p th:text="${yeni} ? 'Takım kaydedildikten sonra turnuvalara başvurabilir.' : 'Takım adı tekil olmalıdır.'">Açıklama</p>
+            </div>
+
+            <div class="sl-kart">
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Bu adla bir takım zaten var.</div>
+                    </div>
+
+                    <form th:action="${yeni} ? @{/takimlar/yeni} : @{/takimlar/{id}/duzenle(id=${takimId})}"
+                          th:object="${form}" method="post" class="sl-form" novalidate>
+                        <div class="mb-3">
+                            <label for="ad" class="form-label">Takım Adı</label>
+                            <input type="text" th:field="*{ad}" class="form-control" maxlength="100"
+                                   th:errorclass="is-invalid" placeholder="Örn: Hukuk Kartalları">
+                            <div class="invalid-feedback" th:errors="*{ad}">Hata</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="fakulte" class="form-label">Fakülte / Bölüm <span class="sl-aciklama">(isteğe bağlı)</span></label>
+                            <input type="text" th:field="*{fakulte}" class="form-control" maxlength="100"
+                                   th:errorclass="is-invalid" placeholder="Örn: Hukuk Fakültesi">
+                            <div class="invalid-feedback" th:errors="*{fakulte}">Hata</div>
+                        </div>
+                        <div class="sl-form-butonlar">
+                            <a th:href="${yeni} ? @{/takimlar} : @{/takimlar/{id}(id=${takimId})}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Vazgeç
+                            </a>
+                            <button type="submit" class="btn btn-sl-ana px-4">
+                                <i class="bi bi-check-lg"></i> Kaydet
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>
