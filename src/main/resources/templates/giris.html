@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Giriş sayfası. Form Spring Security'ye gider (POST /giris, CSRF alanı th:action ile eklenir). -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'giris')}">
+<head>
+    <title>Giriş · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="row justify-content-center">
+        <div class="col-lg-4 col-md-6">
+            <div class="sl-sayfa-baslik">
+                <h1>Giriş</h1>
+                <p>Yönetici ve hakemler için. Sayfaları görüntülemek için giriş gerekmez.</p>
+            </div>
+            <div class="sl-kart">
+                <div class="sl-kart-govde">
+                    <div th:if="${param.hata}" class="alert sl-flash sl-flash-hata" role="alert" id="girisHatasi">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div>Kullanıcı adı veya şifre hatalı.</div>
+                    </div>
+                    <div th:if="${param.pasif}" class="alert sl-flash sl-flash-hata" role="alert" id="girisPasif">
+                        <i class="bi bi-person-lock"></i>
+                        <div>Hesabınız pasif. Yöneticiyle görüşün.</div>
+                    </div>
+                    <div th:if="${param.cikis}" class="alert sl-flash sl-flash-basari" role="status" id="cikisMesaji">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <div>Çıkış yaptınız.</div>
+                    </div>
+                    <form th:action="@{/giris}" method="post" class="sl-form">
+                        <div class="mb-3">
+                            <label for="kullaniciAdi" class="form-label">Kullanıcı adı</label>
+                            <input type="text" id="kullaniciAdi" name="kullaniciAdi" class="form-control"
+                                   autocomplete="username" required autofocus>
+                        </div>
+                        <div class="mb-3">
+                            <label for="sifre" class="form-label">Şifre</label>
+                            <input type="password" id="sifre" name="sifre" class="form-control"
+                                   autocomplete="current-password" required>
+                        </div>
+                        <div class="sl-form-butonlar">
+                            <button type="submit" class="btn btn-sl-ana"><i class="bi bi-box-arrow-in-right"></i> Giriş yap</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -15,7 +15,7 @@
     <section class="sl-kart">
         <div class="sl-kart-baslik">
             <h2 th:text="|${#lists.size(takimlar)} takım|">8 takım</h2>
-            <a th:href="@{/takimlar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/takimlar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
                 <i class="bi bi-plus-lg"></i> Yeni Takım
             </a>
         </div>

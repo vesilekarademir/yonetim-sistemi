@@ -19,7 +19,7 @@
                 <a th:href="@{/sahalar/takvim}" class="btn btn-sm btn-outline-secondary text-nowrap">
                     <i class="bi bi-grid-3x3"></i> Günlük doluluk
                 </a>
-                <a th:href="@{/sahalar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/sahalar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
                     <i class="bi bi-plus-lg"></i> Yeni Saha
                 </a>
             </div>
@@ -58,14 +58,14 @@
                         <a th:href="@{/sahalar/{id}/takvim(id=${s.id})}" class="btn btn-sm btn-outline-secondary" title="Haftalık takvim">
                             <i class="bi bi-calendar-week"></i><span class="d-none d-lg-inline"> Takvim</span>
                         </a>
-                        <a th:href="@{/sahalar/{id}/duzenle(id=${s.id})}" class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                        <a sec:authorize="hasRole('ADMIN')" th:href="@{/sahalar/{id}/duzenle(id=${s.id})}" class="btn btn-sm btn-outline-secondary" title="Düzenle">
                             <i class="bi bi-pencil"></i>
                         </a>
-                        <form th:if="${s.tumMac == 0}" th:action="@{/sahalar/{id}/sil(id=${s.id})}" method="post" class="d-inline"
+                        <form sec:authorize="hasRole('ADMIN')" th:if="${s.tumMac == 0}" th:action="@{/sahalar/{id}/sil(id=${s.id})}" method="post" class="d-inline"
                               onsubmit="return confirm('Saha silinsin mi? Bu işlem geri alınamaz.');">
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
                         </form>
-                        <button th:if="${s.tumMac > 0}" type="button" class="btn btn-sm btn-outline-danger" disabled
+                        <button sec:authorize="hasRole('ADMIN')" th:if="${s.tumMac > 0}" type="button" class="btn btn-sm btn-outline-danger" disabled
                                 th:title="|Sahaya atanmış ${s.tumMac} maç (iptal edilenler dahil) olduğu için silinemez.|">
                             <i class="bi bi-trash"></i>
                         </button>

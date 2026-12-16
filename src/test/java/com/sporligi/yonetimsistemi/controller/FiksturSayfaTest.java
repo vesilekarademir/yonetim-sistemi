@@ -7,11 +7,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -25,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class FiksturSayfaTest {
 
     @Autowired
@@ -71,7 +74,7 @@ class FiksturSayfaTest {
     }
 
     private void ciftDevreOlustur() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("devre", "CIFT").param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("devre", "CIFT").param("onay", "true"))
                 .andExpect(redirectedUrl("/turnuva/" + uclu + "/fikstur"));
     }
 
@@ -92,7 +95,7 @@ class FiksturSayfaTest {
     void azTakim() throws Exception {
         String html = html("/turnuvalar/{id}", tek);
         assertThat(html).contains("Fikstür için en az 2 onaylı takım gerekir.").doesNotContain("name=\"onay\"");
-        mvc.perform(post("/turnuvalar/{id}/fikstur", tek).param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", tek).with(csrf()).param("onay", "true"))
                 .andExpect(redirectedUrl("/turnuvalar/" + tek + "#fikstur"))
                 .andExpect(flash().attribute("hata", "Fikstür için en az 2 onaylı takım gerekir."));
     }
@@ -100,7 +103,7 @@ class FiksturSayfaTest {
     @Test
     @DisplayName("Onay kutusu işaretlenmeden gönderim reddedilir; maç oluşmaz")
     void onaysiz() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("devre", "CIFT"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("devre", "CIFT"))
                 .andExpect(redirectedUrl("/turnuvalar/" + uclu + "#fikstur"))
                 .andExpect(flash().attribute("hata", FiksturController.ONAY_MESAJ));
         assertThat(macSayisi()).isZero();
@@ -109,7 +112,7 @@ class FiksturSayfaTest {
     @Test
     @DisplayName("Oluşturma: flash mesajı, fikstür sayfasına yönlendirme; 6 TASLAK maç")
     void olustur() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("devre", "CIFT").param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("devre", "CIFT").param("onay", "true"))
                 .andExpect(redirectedUrl("/turnuva/" + uclu + "/fikstur"))
                 .andExpect(flash().attribute("basari",
                         "Fikstür oluşturuldu (çift devre): 6 tur, 6 maç. Her turda bir takım bay geçer."));
@@ -153,7 +156,7 @@ class FiksturSayfaTest {
                 "Mevcut maçların silineceğini anladım", "Fikstürü gör", "name=\"yeniden\" value=\"true\"");
         assertThat(html).doesNotContain("Fikstür oluşturulduğunda başvurular kapanır.");
 
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("devre", "TEK").param("karistir", "true")
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("devre", "TEK").param("karistir", "true")
                         .param("yeniden", "true").param("onay", "true"))
                 .andExpect(redirectedUrl("/turnuva/" + uclu + "/fikstur"))
                 .andExpect(flash().attribute("basari",
@@ -161,7 +164,7 @@ class FiksturSayfaTest {
         assertThat(macSayisi()).isEqualTo(3);
 
         // yeniden=false iken ikinci üretim reddedilir
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("onay", "true"))
                 .andExpect(flash().attribute("hata", "Bu turnuvanın fikstürü zaten var."));
     }
 
@@ -175,7 +178,7 @@ class FiksturSayfaTest {
         String html = html("/turnuvalar/{id}", uclu);
         assertThat(html).contains("Planlanmış veya oynanmış maç olduğu için fikstür yeniden oluşturulamaz.")
                 .doesNotContain("name=\"onay\"");
-        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).param("yeniden", "true").param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", uclu).with(csrf()).param("yeniden", "true").param("onay", "true"))
                 .andExpect(flash().attribute("hata", "Planlanmış veya oynanmış maç olduğu için fikstür yeniden oluşturulamaz."));
         assertThat(macSayisi()).isEqualTo(6);
     }
@@ -187,7 +190,7 @@ class FiksturSayfaTest {
         assertThat(html("/turnuva/{id}/fikstur", tek)).contains("Bu turnuvanın fikstürü henüz oluşturulmadı.",
                 "/turnuvalar/" + tek + "#fikstur");
         mvc.perform(get("/turnuva/{id}/fikstur", 9999)).andExpect(status().isNotFound());
-        mvc.perform(post("/turnuvalar/{id}/fikstur", 9999).param("onay", "true")).andExpect(status().isNotFound());
+        mvc.perform(post("/turnuvalar/{id}/fikstur", 9999).with(csrf()).param("onay", "true")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -34,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class PlanlamaSayfaTest {
 
     private static final long LIG = 1, KUPA = 2;
@@ -71,7 +74,7 @@ class PlanlamaSayfaTest {
                 INSERT INTO tournament_teams (tournament_id, team_id, status) VALUES
                     (1, 1, 'ONAYLANDI'), (1, 2, 'ONAYLANDI'), (1, 3, 'ONAYLANDI'), (1, 4, 'ONAYLANDI'),
                     (2, 1, 'ONAYLANDI'), (2, 2, 'ONAYLANDI')""");
-        mvc.perform(post("/turnuvalar/{id}/fikstur", LIG).param("devre", "TEK").param("onay", "true"))
+        mvc.perform(post("/turnuvalar/{id}/fikstur", LIG).with(csrf()).param("devre", "TEK").param("onay", "true"))
                 .andExpect(redirectedUrl("/turnuva/" + LIG + "/fikstur"));
     }
 
@@ -90,7 +93,7 @@ class PlanlamaSayfaTest {
     }
 
     private MockHttpServletRequestBuilder planla(long mac, String saha, String tarih, String saat) {
-        MockHttpServletRequestBuilder b = post("/turnuva/{t}/fikstur/mac/{m}/planla", LIG, mac);
+        MockHttpServletRequestBuilder b = post("/turnuva/{t}/fikstur/mac/{m}/planla", LIG, mac).with(csrf());
         if (saha != null) b.param("sahaId", saha);
         if (tarih != null) b.param("tarih", tarih);
         if (saat != null) b.param("saat", saat);
@@ -182,7 +185,7 @@ class PlanlamaSayfaTest {
     @DisplayName("SL006 ekranda: tur değişmeden takım çakışması (SQL ile aynı tura eklenmiş maç) Türkçe mesajla")
     void ayniTur() throws Exception {
         // Maç 2'yi iptal edip aynı tura aynı takımlarla yeni maç eklenir; iptal maç geri planlanamaz
-        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 2));
+        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 2).with(csrf()));
         long id2 = jdbc.queryForObject("""
                 INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, status)
                 SELECT tournament_id, round_no, home_team_id, away_team_id, 'TASLAK' FROM matches WHERE id = 2
@@ -215,7 +218,7 @@ class PlanlamaSayfaTest {
         planlaBasarili(1, "2027-01-10", "16:00");
         assertThat(jdbc.queryForObject("SELECT match_date::text FROM matches WHERE id = 1", String.class)).isEqualTo("2027-01-10");
 
-        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 1))
+        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 1).with(csrf()))
                 .andExpect(redirectedUrl("/turnuva/1/fikstur?tur=1#mac-1"))
                 .andExpect(flash().attribute("basari", containsString("Maç iptal edildi")));
         assertThat(durum(1)).isEqualTo("IPTAL");
@@ -226,7 +229,7 @@ class PlanlamaSayfaTest {
         assertThat(durum(1)).isEqualTo("PLANLANDI");
 
         // TASLAK maç da iptal edilebilir
-        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 2)).andExpect(flash().attributeExists("basari"));
+        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 2).with(csrf())).andExpect(flash().attributeExists("basari"));
         assertThat(durum(2)).isEqualTo("IPTAL");
     }
 
@@ -238,7 +241,7 @@ class PlanlamaSayfaTest {
         mvc.perform(get("/turnuva/{t}/fikstur/mac/{m}/planla", LIG, 1))
                 .andExpect(redirectedUrl("/turnuva/1/fikstur?tur=1#mac-1"))
                 .andExpect(flash().attribute("hata", "Oynanmış maçın tarihi, saati, sahası ve takımları değiştirilemez."));
-        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 1))
+        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", LIG, 1).with(csrf()))
                 .andExpect(flash().attribute("hata", "Maç durumu OYNANDI iken IPTAL yapılamaz."));
         assertThat(html(planla(1, "1", "2027-01-10", "14:00"))).contains("Oynanmış maçın tarihi");
         assertThat(durum(1)).isEqualTo("OYNANDI");
@@ -248,7 +251,7 @@ class PlanlamaSayfaTest {
     @DisplayName("Başka turnuvanın maçı ya da olmayan maç: 404")
     void baskaTurnuva() throws Exception {
         mvc.perform(get("/turnuva/{t}/fikstur/mac/{m}/planla", KUPA, 1)).andExpect(status().isNotFound());
-        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", KUPA, 1)).andExpect(status().isNotFound());
+        mvc.perform(post("/turnuva/{t}/fikstur/mac/{m}/iptal", KUPA, 1).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(get("/turnuva/{t}/fikstur/mac/{m}/planla", LIG, 99)).andExpect(status().isNotFound());
         assertThat(durum(1)).isEqualTo("TASLAK");
     }
@@ -256,7 +259,7 @@ class PlanlamaSayfaTest {
     // ------------------------------------------------------------------ otomatik planlama
 
     private MockHttpServletRequestBuilder onizle(String gunler, String saatler) {
-        MockHttpServletRequestBuilder b = post("/turnuva/{id}/fikstur/otomatik", LIG)
+        MockHttpServletRequestBuilder b = post("/turnuva/{id}/fikstur/otomatik", LIG).with(csrf())
                 .param("baslangic", "2027-01-01").param("saatler", saatler).param("saha", "1");
         for (String g : gunler.split(",")) {
             b.param("gun", g);
@@ -285,7 +288,7 @@ class PlanlamaSayfaTest {
         assertThat(kodlar).hasSize(6);
         assertThat(sayi("SELECT count(*) FROM matches WHERE status = 'TASLAK'")).as("önizleme kaydetmez").isEqualTo(6);
 
-        MockHttpServletRequestBuilder kaydet = post("/turnuva/{id}/fikstur/otomatik/kaydet", LIG);
+        MockHttpServletRequestBuilder kaydet = post("/turnuva/{id}/fikstur/otomatik/kaydet", LIG).with(csrf());
         kodlar.forEach(k -> kaydet.param("atama", k));
         mvc.perform(kaydet)
                 .andExpect(redirectedUrl("/turnuva/1/fikstur"))
@@ -303,7 +306,7 @@ class PlanlamaSayfaTest {
         assertThat(s).doesNotContain("Planı kaydet");
 
         assertThat(html(onizle("SATURDAY", "14.00x"))).contains("Saat biçimi geçersiz: \"14.00x\"");
-        assertThat(html(post("/turnuva/{id}/fikstur/otomatik", LIG).param("baslangic", "2027-01-01")
+        assertThat(html(post("/turnuva/{id}/fikstur/otomatik", LIG).with(csrf()).param("baslangic", "2027-01-01")
                 .param("saatler", "14:00").param("saha", "1"))).contains("En az bir maç günü seçin.");
         assertThat(sayi("SELECT count(*) FROM matches WHERE status = 'TASLAK'")).isEqualTo(6);
     }
@@ -313,7 +316,7 @@ class PlanlamaSayfaTest {
     void otomatikEskiOnizleme() throws Exception {
         List<String> kodlar = atamalar(html(onizle("SATURDAY,SUNDAY", "14:00, 16:00")));
         planlaBasarili(6, "2027-01-23", "14:00");
-        MockHttpServletRequestBuilder kaydet = post("/turnuva/{id}/fikstur/otomatik/kaydet", LIG);
+        MockHttpServletRequestBuilder kaydet = post("/turnuva/{id}/fikstur/otomatik/kaydet", LIG).with(csrf());
         kodlar.forEach(k -> kaydet.param("atama", k));
         mvc.perform(kaydet)
                 .andExpect(redirectedUrl("/turnuva/1/fikstur/otomatik"))

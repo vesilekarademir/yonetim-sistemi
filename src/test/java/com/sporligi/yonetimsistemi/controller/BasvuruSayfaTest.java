@@ -7,11 +7,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -26,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class BasvuruSayfaTest {
 
     @Autowired
@@ -116,7 +119,7 @@ class BasvuruSayfaTest {
     @Test
     @DisplayName("Başvuru ekleme: BEKLEMEDE kaydedilir, flash mesajı ve filtreyle geri dönüş")
     void basvuruEkle() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/basvurular", acik).param("takimId", "4").param("durum", "BEKLEMEDE"))
+        mvc.perform(post("/turnuvalar/{id}/basvurular", acik).with(csrf()).param("takimId", "4").param("durum", "BEKLEMEDE"))
                 .andExpect(redirectedUrl("/turnuvalar/" + acik + "?durum=BEKLEMEDE#basvurular"))
                 .andExpect(flash().attribute("basari", "Takim D başvurusu alındı (beklemede)."));
         assertThat(jdbc.queryForObject("SELECT status FROM tournament_teams WHERE tournament_id = ? AND team_id = 4",
@@ -126,31 +129,31 @@ class BasvuruSayfaTest {
     @Test
     @DisplayName("Aynı takımın ikinci başvurusu Türkçe hata mesajıyla geri döner; 500 açılmaz")
     void ikinciBasvuru() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/basvurular", acik).param("takimId", "1"))
+        mvc.perform(post("/turnuvalar/{id}/basvurular", acik).with(csrf()).param("takimId", "1"))
                 .andExpect(redirectedUrl("/turnuvalar/" + acik + "#basvurular"))
                 .andExpect(flash().attribute("hata", "Bu takım bu turnuvaya zaten başvurmuş."));
-        mvc.perform(post("/turnuvalar/{id}/basvurular", acik))
+        mvc.perform(post("/turnuvalar/{id}/basvurular", acik).with(csrf()))
                 .andExpect(flash().attribute("hata", "Başvuru için bir takım seçin."));
     }
 
     @Test
     @DisplayName("Onay, gerekçeli ret ve yeniden değerlendirme butonları durumu değiştirir")
     void kararlar() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/basvurular/2/onayla", acik))
+        mvc.perform(post("/turnuvalar/{id}/basvurular/2/onayla", acik).with(csrf()))
                 .andExpect(flash().attribute("basari", "Takim B başvurusu onaylandı."));
         assertThat(durum(2)).isEqualTo("ONAYLANDI");
 
-        mvc.perform(post("/turnuvalar/{id}/basvurular/1/reddet", acik).param("gerekce", "Forma uyumsuz"))
+        mvc.perform(post("/turnuvalar/{id}/basvurular/1/reddet", acik).with(csrf()).param("gerekce", "Forma uyumsuz"))
                 .andExpect(flash().attribute("basari", "Takim A başvurusu reddedildi."));
         assertThat(durum(1)).isEqualTo("REDDEDILDI");
         assertThat(jdbc.queryForObject("SELECT review_note FROM tournament_teams WHERE id = 1", String.class))
                 .isEqualTo("Forma uyumsuz");
 
-        mvc.perform(post("/turnuvalar/{id}/basvurular/3/yeniden-degerlendir", acik))
+        mvc.perform(post("/turnuvalar/{id}/basvurular/3/yeniden-degerlendir", acik).with(csrf()))
                 .andExpect(flash().attribute("basari", "Takim C başvurusu yeniden değerlendirmeye alındı (beklemede)."));
         assertThat(durum(3)).isEqualTo("BEKLEMEDE");
 
-        mvc.perform(post("/turnuvalar/{id}/basvurular/3/reddet", acik).param("gerekce", "x".repeat(501)))
+        mvc.perform(post("/turnuvalar/{id}/basvurular/3/reddet", acik).with(csrf()).param("gerekce", "x".repeat(501)))
                 .andExpect(flash().attribute("hata", "Gerekçe en fazla 500 karakter olabilir."));
     }
 
@@ -158,7 +161,7 @@ class BasvuruSayfaTest {
     @DisplayName("Onaylanan takım puan tablosunda görünür")
     void onaySonrasiPuanTablosu() throws Exception {
         assertThat(html("/turnuva/{id}/puan-durumu", acik)).doesNotContain("Takim B");
-        mvc.perform(post("/turnuvalar/{id}/basvurular/2/onayla", acik));
+        mvc.perform(post("/turnuvalar/{id}/basvurular/2/onayla", acik).with(csrf()));
         assertThat(html("/turnuva/{id}/puan-durumu", acik)).contains("Takim B");
         assertThat(html("/turnuvalar/{id}", acik)).containsPattern("Onaylandı <span>2</span>");
     }
@@ -170,9 +173,9 @@ class BasvuruSayfaTest {
         assertThat(html).contains("Fikstür oluşturulduğu için başvurular kapandı.", "Takim D");
         assertThat(html).doesNotContain("name=\"takimId\"", "/onayla", "/reddet", "/yeniden-degerlendir");
 
-        mvc.perform(post("/turnuvalar/{id}/basvurular/5/onayla", kapali))
+        mvc.perform(post("/turnuvalar/{id}/basvurular/5/onayla", kapali).with(csrf()))
                 .andExpect(flash().attribute("hata", "Fikstür oluşturulduğu için başvurular kapandı."));
-        mvc.perform(post("/turnuvalar/{id}/basvurular", kapali).param("takimId", "2"))
+        mvc.perform(post("/turnuvalar/{id}/basvurular", kapali).with(csrf()).param("takimId", "2"))
                 .andExpect(flash().attribute("hata", "Fikstür oluşturulduğu için başvurular kapandı."));
         assertThat(durum(5)).isEqualTo("BEKLEMEDE");
     }

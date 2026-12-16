@@ -24,16 +24,16 @@
                         <span th:replace="~{fragments/bilesenler :: sporRozeti(${turnuva.sportType})}"></span>
                         <span th:replace="~{fragments/bilesenler :: macRozeti(${mac.status})}"></span>
                     </div>
-                    <div class="d-flex flex-wrap gap-2">
+                    <div sec:authorize="hasAnyRole('ADMIN','REFEREE')" class="d-flex flex-wrap gap-2">
                         <a th:if="${mac.status == 'OYNANDI'}" th:href="@{/mac/{id}/sonuc(id=${mac.id})}"
                            class="btn btn-outline-secondary">
                             <i class="bi bi-pencil"></i> Sonucu düzelt
                         </a>
-                        <a th:if="${mac.status == 'PLANLANDI' and sonucEngeli == null}" th:href="@{/mac/{id}/sonuc(id=${mac.id})}"
+                        <a sec:authorize="hasAnyRole('ADMIN','REFEREE')" th:if="${mac.status == 'PLANLANDI' and sonucEngeli == null}" th:href="@{/mac/{id}/sonuc(id=${mac.id})}"
                            class="btn btn-sl-ana">
                             <i class="bi bi-clipboard-check"></i> Sonuç gir
                         </a>
-                        <button th:if="${mac.status == 'PLANLANDI' and sonucEngeli != null}" type="button"
+                        <button sec:authorize="hasAnyRole('ADMIN','REFEREE')" th:if="${mac.status == 'PLANLANDI' and sonucEngeli != null}" type="button"
                                 class="btn btn-sl-ana" disabled th:title="${sonucEngeli}">
                             <i class="bi bi-clipboard-check"></i> Sonuç gir
                         </button>

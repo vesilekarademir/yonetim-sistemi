@@ -17,7 +17,7 @@ Resmi proje tanımı: docs/proje-tanimi.md — tüm kararlar buna göre verilir
 
 ## Teknoloji yığını
 - Java 17 (Temurin 17.0.20)
-- Spring Boot 4.0.8: `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-thymeleaf`
+- Spring Boot 4.0.8: `spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-thymeleaf`, `spring-boot-starter-security` (+ `thymeleaf-extras-springsecurity6`)
 - PostgreSQL 17 (JDBC sürücüsünün sürümünü Boot BOM yönetir)
 - Lombok, Thymeleaf, Bootstrap 5.3.3 (CDN)
 - Maven Wrapper (Maven 3.10.0)
@@ -50,6 +50,7 @@ Migration'lar:
 - `V8__match_result_rules.sql`: `trg_match_results_rules` (SL008, SL009)
 - `V9__match_stats_rules.sql`: `ck_player_match_stats_rating_step` (puan 0,5 adım; mevcut puanlar yuvarlanır) ve ertelenmiş (`DEFERRABLE INITIALLY DEFERRED`) constraint trigger'lar `trg_player_match_stats_tutarlilik`, `trg_match_results_tutarlilik` (SL010)
 - `V10__v_takim_mac_sonuclari.sql`: `v_takim_mac_sonuclari` VIEW'u (her OYNANDI maç için ev ve deplasman gözünden iki satır: atılan, yenilen, sonuç G/B/M). Puan tablosu ve istatistik sorguları bunu kullanır.
+- `V11__users_active.sql`: `users.active` (pasif kullanıcı giriş yapamaz), `created_at`, `ux_users_username_lower` (kullanıcı adı büyük-küçük harf gözetmeden tekil), `ck_users_username` (3–50 karakter, `[A-Za-z0-9._-]`).
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -101,6 +102,11 @@ Migration'lar:
 - **Hızlı mod (test sıklığı):** Geliştirme sırasında yalnızca değişen ve yeni test sınıfları çalıştırılır (`./mvnw test -Dtest='A,B'`; PowerShell'de `mvnw.cmd` virgülü böldüğü için Bash'ten). Tüm JUnit paketi ve psql testleri tur sonunda bir kez çalıştırılır; psql yalnızca DB (migration, trigger, VIEW) değiştiyse.
 - Arayüz metinleri Türkçe yazılır; Thymeleaf + Bootstrap 5 kullanılır.
 - Yeni her sayfa ortak layout'u (`fragments/layout :: sayfa(~{::title}, ~{::main}, '<menü kodu>')`) ve `app.css` bileşenlerini (`sl-kart`, `sl-tablo`, `sl-form`, flash mesajları) kullanır; sayfaya özel stil yazılmaz. Sayfa eklenince navbar'daki "yakında" öğesi bağlantıya çevrilir.
+- **Yetki:**
+  - Yönetim düğmeleri `sec:authorize="hasRole('ADMIN')"` ile gizlenir; sonuç girişi `hasAnyRole('ADMIN','REFEREE')`.
+  - `sec:authorize`, `th:replace` ile aynı öğede kullanılmaz (replace önce çalışır); `th:block` ile sarılır.
+  - Yeni bir yönetim formunun GET adresi `GuvenlikAyarlari.YONETIM_FORMLARI` listesine ve `ErisimMatrisiTest` matrisine eklenir. Bütün POST'lar zaten ADMIN ister (`/mac/*/sonuc` hariç).
+  - MockMvc POST testleri `.with(csrf())` ve bir kullanıcıyla (`@WithMockUser`) yazılır.
 - Her değişiklik küçük adımlarla yapılır. Büyük değişikliklerden önce plan sunulur ve her adım için ayrı onay alınır. Veri silen işlemlerden (DROP/TRUNCATE/DELETE) önce ayrıca onay istenir.
 - Şifre veya gizli bilgi hiçbir dosyaya yazılmaz. Veritabanı şifresi `DB_PASSWORD` ortam değişkeninden okunur.
 - Her adımın sonunda `docs/rapor-notlari.md` dosyasına o adımın tasarım kararlarını (gerekçesiyle) ve test sonuçlarını 3-6 madde olarak ekle.
@@ -131,7 +137,7 @@ Güncel durum:
 - Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Ev/deplasman satırları `v_takim_mac_sonuclari` VIEW'undan gelir (V10); sorgu LEFT JOIN ve GROUP BY kullanıyor. İstatistikler: `IstatistikRepository` (FILTER, ROW_NUMBER, RANK, gaps-and-islands).
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur`, `/turnuva/{id}/fikstur` (`?tur=` ve `?durum=` filtreleri, planlama ilerlemesi), `/turnuva/{tid}/fikstur/mac/{macId}/planla` (GET/POST) ve `/iptal` (POST), `/turnuva/{id}/fikstur/otomatik` (form, önizleme POST, `/kaydet` POST), `/mac/{id}` (maç detayı; fikstürde skor/"vs" buraya bağlanır), `/mac/{id}/sonuc` (GET/POST; PLANLANDI maçta giriş, OYNANDI maçta düzeltme), `/istatistikler` ve `/turnuva/{id}/istatistikler` (`?takim1=&takim2=` karşılaştırma) , `/takimlar` (liste, `/yeni`, `/{id}` aktif kadro, kadro geçmişi, turnuvalar, son 5 maç; `/{id}/duzenle`, `/{id}/sil`; eski `/takim-ekle` buraya yönlenir), `/oyuncular` (`?arama=&takim=`; `/yeni`, `/{id}` takım geçmişi, maç maç istatistik, sezon toplamları, form grafiği (sparkline); `/{id}/duzenle`; POST `/{id}/kadroya-ekle`, `/{id}/kadrodan-cikar`, `/{id}/transfer`), `/sahalar` (liste, `/yeni`, `/{id}/duzenle`, `/{id}/sil`; `/{id}/takvim?hafta=` haftalık takvim; `/takvim?tarih=` günlük doluluk). İstatistik sayfasında "Bireysel" bölümü (krallar). Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur`, `/turnuva/{id}/fikstur` (`?tur=` ve `?durum=` filtreleri, planlama ilerlemesi), `/turnuva/{tid}/fikstur/mac/{macId}/planla` (GET/POST) ve `/iptal` (POST), `/turnuva/{id}/fikstur/otomatik` (form, önizleme POST, `/kaydet` POST), `/mac/{id}` (maç detayı; fikstürde skor/"vs" buraya bağlanır), `/mac/{id}/sonuc` (GET/POST; PLANLANDI maçta giriş, OYNANDI maçta düzeltme), `/istatistikler` ve `/turnuva/{id}/istatistikler` (`?takim1=&takim2=` karşılaştırma) , `/takimlar` (liste, `/yeni`, `/{id}` aktif kadro, kadro geçmişi, turnuvalar, son 5 maç; `/{id}/duzenle`, `/{id}/sil`; eski `/takim-ekle` buraya yönlenir), `/oyuncular` (`?arama=&takim=`; `/yeni`, `/{id}` takım geçmişi, maç maç istatistik, sezon toplamları, form grafiği (sparkline); `/{id}/duzenle`; POST `/{id}/kadroya-ekle`, `/{id}/kadrodan-cikar`, `/{id}/transfer`), `/sahalar` (liste, `/yeni`, `/{id}/duzenle`, `/{id}/sil`; `/{id}/takvim?hafta=` haftalık takvim; `/takvim?tarih=` günlük doluluk). İstatistik sayfasında "Bireysel" bölümü (krallar). Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. Giriş: Spring Security + `users` (BCrypt), `/giris`, çıkış POST `/cikis`, `/kullanicilar` (yalnızca ADMIN: hakem ekle, şifre sıfırla, pasif/aktif). Girişsiz kullanıcı bütün GET sayfalarını açar; korumalı adreste giriş sayfasına, yetkisi yetmeyen kullanıcı Türkçe 403 sayfasına (`error/403.html`) gider. İlk ADMIN, tablo boşsa `ADMIN_USERNAME` / `ADMIN_PASSWORD` ortam değişkenlerinden oluşur (`IlkYoneticiOlusturucu`; testlerde `sporligi.ilk-yonetici.etkin=false`).
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -153,7 +159,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b), 13, 14, 15, 17, 18 ve 19 tamamlandı. 16. adım 12 ile birleştirildi. Kalan sıra: 20 → 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b), 13, 14, 15, 17, 18, 19 ve 20 tamamlandı. 16. adım 12 ile birleştirildi. Kalan: 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -209,7 +215,7 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
 - [x] 19. Ekstra: oyuncu sayfasında performans puanı sparkline'ı (inline SVG). Veri maç tarihine göre sıralı, native SQL ile gelir.
   - `dto/Sparkline` (yalnızca geometri) + `fragments/sparkline.html` (inline SVG, nokta başına `<title>`, transfer dikey çizgisi). Form özeti SQL'de (`formOzeti`: ROW_NUMBER + AVG FILTER, trend eşiği ±0,5).
   - 415/415 JUnit testi geçti (`BireyselIstatistikTest` 11, `SparklineTest` 6, `SahaServiceTest` 10, `SahaSayfaTest` 6, +2 sayfa testi). Test profilinde Hikari havuzu 4 (çok context'li testlerde "too many clients" hatası).
-- [ ] 20. Giriş ve roller: Spring Security, `users` tablosu ve BCrypt.
+- [x] 20. Giriş ve roller: Spring Security, `users` tablosu ve BCrypt.
   - ADMIN tüm yönetimi yapar; REFEREE yalnızca sonuç ve istatistik girer; giriş yapmamış kullanıcı yalnızca okur.
   - Turnuva oluşturma, düzenleme ve silme yalnızca ADMIN içindir (9. adımda bu ekranlar herkese açık bırakıldı).
   - Başvuru ekleme, onay, ret ve yeniden değerlendirme (`/turnuvalar/{id}/basvurular/…`) yalnızca ADMIN içindir (10. adımda herkese açık bırakıldı).
@@ -217,6 +223,8 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - Maç planlama, iptal ve otomatik planlama (`/turnuva/{id}/fikstur/mac/…`, `/turnuva/{id}/fikstur/otomatik…`) yalnızca ADMIN içindir (11. adımda herkese açık bırakıldı).
   - Maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (`/mac/{id}/sonuc`) yalnızca ADMIN ve REFEREE içindir (12. adımda herkese açık bırakıldı).
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
+  - Uygulandı: `GuvenlikAyarlari` (GET herkese açık; yönetim formları ve bütün POST'lar ADMIN; `/mac/*/sonuc` ADMIN+REFEREE; varsayılan kapalı), `KullaniciDetayServisi`, `KullaniciService`, `IlkYoneticiOlusturucu`, V11. CSRF açık. Navbar'da kullanıcı adı + rol rozeti açılır menüsü (Kullanıcılar, Çıkış); navbar 1200 px altında katlanır.
+  - 486/486 JUnit testi geçti (415 eski + 71 yeni: `ErisimMatrisiTest` 62, `KullaniciServiceTest` 5, `KullaniciSayfaTest` 3, `HataSayfasiTest` +2; eski sayfa testleri kullanıcı ve CSRF ile güncellendi). psql 95/95.
 - [ ] 21. README ve rapor.
   - README: kurulum, `DB_PASSWORD`, profiller ve testler.
   - Rapor: ER diyagramı, kısıt ve trigger açıklamaları, ek tabloların gerekçesi, JOIN/aggregate sorgu örnekleri ve ekran görüntüleri.

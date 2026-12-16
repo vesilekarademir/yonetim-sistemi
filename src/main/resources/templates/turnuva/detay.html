@@ -34,23 +34,23 @@
                 <a th:if="${t.tumMac > 0}" th:href="@{/turnuva/{id}/fikstur(id=${t.id})}" class="btn btn-outline-secondary">
                     <i class="bi bi-calendar3"></i> Fikstür
                 </a>
-                <a th:href="@{/turnuvalar/{id}/duzenle(id=${t.id})}" class="btn btn-outline-secondary">
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/turnuvalar/{id}/duzenle(id=${t.id})}" class="btn btn-outline-secondary">
                     <i class="bi bi-pencil"></i> Düzenle
                 </a>
-                <form th:action="@{/turnuvalar/{id}/sil(id=${t.id})}" method="post" class="d-inline"
+                <form sec:authorize="hasRole('ADMIN')" th:action="@{/turnuvalar/{id}/sil(id=${t.id})}" method="post" class="d-inline"
                       th:if="${silmeEngeli == null}"
                       onsubmit="return confirm('Turnuva silinsin mi? Bu işlem geri alınamaz.');">
                     <button type="submit" class="btn btn-outline-danger">
                         <i class="bi bi-trash"></i> Sil
                     </button>
                 </form>
-                <button type="button" class="btn btn-outline-danger" disabled
+                <button sec:authorize="hasRole('ADMIN')" type="button" class="btn btn-outline-danger" disabled
                         th:if="${silmeEngeli != null}" th:title="${silmeEngeli}">
                     <i class="bi bi-trash"></i> Sil
                 </button>
             </div>
         </div>
-        <div class="sl-kart-alt" th:if="${silmeEngeli != null}">
+        <div sec:authorize="hasRole('ADMIN')" class="sl-kart-alt" th:if="${silmeEngeli != null}">
             <i class="bi bi-info-circle"></i> <span th:text="${silmeEngeli}">Silinemez.</span>
         </div>
     </section>
@@ -118,7 +118,7 @@
                             <i class="bi bi-info-circle"></i> <span th:text="${fd.engel}">Engel.</span>
                         </div>
 
-                        <form th:if="${fd.engel == null}" method="post" class="sl-form"
+                        <form sec:authorize="hasRole('ADMIN')" th:if="${fd.engel == null}" method="post" class="sl-form"
                               th:action="@{/turnuvalar/{id}/fikstur(id=${t.id})}">
                             <input type="hidden" name="yeniden" th:value="${fd.durum == 'TASLAK'}">
                             <fieldset class="mb-2">
@@ -197,7 +197,7 @@
                         <i class="bi bi-lock-fill"></i> <span th:text="${basvuruKapali}">Başvurular kapalı.</span>
                     </div>
                     <th:block th:if="${basvuruKapali == null}">
-                        <form th:action="@{/turnuvalar/{id}/basvurular(id=${t.id})}" method="post"
+                        <form sec:authorize="hasRole('ADMIN')" th:action="@{/turnuvalar/{id}/basvurular(id=${t.id})}" method="post"
                               class="sl-form sl-satir-form" th:unless="${#lists.isEmpty(basvurabilecekTakimlar)}">
                             <input type="hidden" name="durum" th:value="${filtre}">
                             <label for="takimId" class="form-label mb-0 text-nowrap">Takım başvurusu ekle</label>
@@ -229,7 +229,7 @@
                             <th class="sl-metin d-none d-md-table-cell">Fakülte / Bölüm</th>
                             <th class="sl-metin">Başvuru</th>
                             <th class="sl-metin">Durum</th>
-                            <th class="sl-metin text-end">İşlem</th>
+                            <th sec:authorize="hasRole('ADMIN')" class="sl-metin text-end">İşlem</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -247,7 +247,7 @@
                                               th:text="|Gerekçe: ${b.reviewNote}|">Gerekçe</span>
                                     </div>
                                 </td>
-                                <td class="sl-metin text-end text-nowrap">
+                                <td sec:authorize="hasRole('ADMIN')" class="sl-metin text-end text-nowrap">
                                     <span class="sl-alt-metin" th:if="${kararKapali != null}"
                                           th:title="${kararKapali}">—</span>
                                     <th:block th:if="${kararKapali == null}">
@@ -274,7 +274,7 @@
                                 </td>
                             </tr>
                             <!-- Ret formu: gerekçe isteğe bağlı -->
-                            <tr th:if="${kararKapali == null and (b.status == 'BEKLEMEDE' or b.status == 'ONAYLANDI')}"
+                            <tr sec:authorize="hasRole('ADMIN')" th:if="${kararKapali == null and (b.status == 'BEKLEMEDE' or b.status == 'ONAYLANDI')}"
                                 class="collapse sl-ret-satiri" th:id="|ret-${b.id}|">
                                 <td colspan="5">
                                     <form method="post" class="sl-form sl-satir-form"

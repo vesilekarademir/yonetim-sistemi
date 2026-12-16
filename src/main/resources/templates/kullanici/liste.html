@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- Kullanıcı yönetimi (yalnızca ADMIN): hakem ekle, şifre sıfırla, pasif/aktif yap. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'kullanicilar')}">
+<head>
+    <title>Kullanıcılar · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Kullanıcılar</h1>
+        <p>Yöneticiler her şeyi yönetir; hakemler yalnızca maç sonucu ve oyuncu istatistiği girer. Kullanıcılar silinmez, pasif yapılır.</p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <section class="sl-kart">
+                <div class="sl-kart-baslik">
+                    <h2 th:text="|${#lists.size(kullanicilar)} kullanıcı|">2 kullanıcı</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="table sl-tablo" id="kullaniciListesi">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="sl-metin">Kullanıcı</th>
+                            <th scope="col" class="sl-metin">Rol</th>
+                            <th scope="col" class="sl-metin">Durum</th>
+                            <th scope="col" class="sl-metin text-end">İşlem</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="u : ${kullanicilar}" th:id="|kullanici-${u.id}|">
+                            <td class="sl-metin fw-semibold">
+                                <span th:text="${u.username}">hakem1</span>
+                                <div class="sl-alt-metin" th:if="${u.createdAt != null}"
+                                     th:text="|Eklenme: ${#temporals.format(u.createdAt, 'dd.MM.yyyy')}|">Eklenme</div>
+                            </td>
+                            <td class="sl-metin">
+                                <span th:replace="~{fragments/bilesenler :: rolRozeti(${u.role})}"></span>
+                            </td>
+                            <td class="sl-metin">
+                                <span th:if="${u.active}" class="badge text-bg-success">Aktif</span>
+                                <span th:unless="${u.active}" class="badge text-bg-secondary">Pasif</span>
+                            </td>
+                            <td class="sl-metin text-end">
+                                <form th:action="@{/kullanicilar/{id}/sifre(id=${u.id})}" method="post" class="sl-satir-form d-inline-flex gap-1">
+                                    <label class="visually-hidden" th:for="|sifre-${u.id}|">Yeni şifre</label>
+                                    <input type="password" th:id="|sifre-${u.id}|" name="sifre" class="form-control form-control-sm"
+                                           placeholder="Yeni şifre" autocomplete="new-password" th:minlength="${minSifre}" required>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+                                        <i class="bi bi-key"></i> Sıfırla
+                                    </button>
+                                </form>
+                                <th:block th:with="kendisi=${#strings.equalsIgnoreCase(u.username, #authentication.name)}">
+                                    <form th:if="${u.active and !kendisi}" th:action="@{/kullanicilar/{id}/pasif(id=${u.id})}" method="post" class="d-inline"
+                                          onsubmit="return confirm('Kullanıcı pasif yapılsın mı? Artık giriş yapamaz.');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-person-slash"></i> Pasif yap</button>
+                                    </form>
+                                    <button th:if="${kendisi}" type="button" class="btn btn-sm btn-outline-danger text-nowrap" disabled
+                                            title="Kendi hesabınızı pasif yapamazsınız."><i class="bi bi-person-slash"></i> Pasif yap</button>
+                                    <form th:unless="${u.active}" th:action="@{/kullanicilar/{id}/aktif(id=${u.id})}" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-person-check"></i> Aktif yap</button>
+                                    </form>
+                                </th:block>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-4">
+            <section class="sl-kart" id="hakemEkle">
+                <div class="sl-kart-baslik"><h2><i class="bi bi-person-plus"></i> Hakem ekle</h2></div>
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Bu kullanıcı adı zaten kullanılıyor.</div>
+                    </div>
+                    <form th:action="@{/kullanicilar/hakem}" method="post" class="sl-form">
+                        <div class="mb-3">
+                            <label for="kullaniciAdi" class="form-label">Kullanıcı adı</label>
+                            <input type="text" id="kullaniciAdi" name="kullaniciAdi" class="form-control"
+                                   th:value="${girilenAd}" autocomplete="off" required>
+                            <div class="form-text">Harf (Türkçe karakter olmadan), rakam, nokta, alt çizgi, tire; 3–50 karakter.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="sifre" class="form-label">Şifre</label>
+                            <input type="password" id="sifre" name="sifre" class="form-control"
+                                   autocomplete="new-password" th:minlength="${minSifre}" required>
+                            <div class="form-text" th:text="|En az ${minSifre} karakter.|">En az 8 karakter.</div>
+                        </div>
+                        <div class="sl-form-butonlar">
+                            <button type="submit" class="btn btn-sl-ana"><i class="bi bi-person-plus"></i> Hakem ekle</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

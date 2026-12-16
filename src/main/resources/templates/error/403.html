@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- Giriş yapmış ama yetkisi yetmeyen kullanıcı (Spring Security AccessDenied → /error → bu şablon). -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'yok')}">
+<head>
+    <title>Yetkiniz yok · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-hata">
+        <div class="sl-hata-kod">403</div>
+        <h1>Bu işlem için yetkiniz yok</h1>
+        <p sec:authorize="isAuthenticated()">
+            <span sec:authentication="name">kullanici</span> hesabıyla bu sayfayı açamazsınız.
+            Hakemler yalnızca maç sonucu ve oyuncu istatistiği girebilir; diğer yönetim işlemleri yöneticiye aittir.
+        </p>
+        <p sec:authorize="!isAuthenticated()">İstek reddedildi. Form süresi dolmuş olabilir; sayfayı yenileyip yeniden deneyin.</p>
+        <a th:href="@{/}" class="btn btn-sl-ana mt-2"><i class="bi bi-list-ol"></i> Puan Durumuna Dön</a>
+    </div>
+</main>
+</body>
+</html>

@@ -28,6 +28,21 @@ Veritabanı şifresi dosyalara yazılmaz; `DB_PASSWORD` ortam değişkeninden ok
 setx DB_PASSWORD "<postgres şifresi>"   # ardından terminali yeniden açın
 ```
 
+### İlk yönetici (giriş)
+Sayfaları görüntülemek için giriş gerekmez. Yönetim işlemleri için kullanıcılar `users` tablosundadır (şifreler BCrypt ile saklanır):
+- **ADMIN** her şeyi yönetir (turnuva, başvuru, fikstür, planlama, takım, oyuncu, saha, transfer, kullanıcılar).
+- **REFEREE** (hakem) yalnızca maç sonucu ve oyuncu istatistiği girer/düzeltir.
+
+İlk yönetici dosyaya yazılmaz. Uygulama açılırken `users` tablosu **boşsa**, `ADMIN_USERNAME` ve `ADMIN_PASSWORD` ortam değişkenlerinden bir ADMIN oluşturulur. Değişkenler tanımlı değilse uygulama yine açılır ve log'a bir uyarı yazılır.
+```powershell
+setx ADMIN_USERNAME "admin"
+setx ADMIN_PASSWORD "<en az 8 karakterlik şifre>"   # ardından terminali ve VS Code'u yeniden açın
+```
+- Kullanıcı adı: 3–50 karakter; harf (Türkçe karakter olmadan), rakam, `.`, `_`, `-`.
+- Değişkenler yalnızca ilk açılışta (tablo boşken) okunur. Sonradan değiştirmek bir şey yapmaz; şifre, yönetici olarak girildikten sonra **Kullanıcılar** sayfasından sıfırlanır.
+- Hakemler **Kullanıcılar** sayfasından eklenir. Kullanıcılar silinmez, pasif yapılır; pasif kullanıcı giriş yapamaz.
+- Değişkenleri yalnızca o terminal için tanımlamak isterseniz: `$env:ADMIN_USERNAME = "admin"`, `$env:ADMIN_PASSWORD = "..."`.
+
 ### Çalıştırma
 ```powershell
 .\mvnw.cmd spring-boot:run                                    # http://localhost:8081

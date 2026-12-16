@@ -61,7 +61,7 @@
                         <strong th:text="${ozet.metin}">27 maçtan 23'ü planlandı</strong>
                         <span class="sl-aciklama" th:text="|(%${ozet.yuzde})|">(%85)</span>
                     </div>
-                    <a th:if="${ozet.taslak > 0}" th:href="@{/turnuva/{id}/fikstur/otomatik(id=${seciliTurnuva.id})}"
+                    <a sec:authorize="hasRole('ADMIN')" th:if="${ozet.taslak > 0}" th:href="@{/turnuva/{id}/fikstur/otomatik(id=${seciliTurnuva.id})}"
                        class="btn btn-sm btn-sl-ana text-nowrap">
                         <i class="bi bi-magic"></i> Otomatik planla
                     </a>
@@ -151,7 +151,7 @@
                                         : '—'">—</th:block></span>
                             </span>
                             <!-- İşlemler: geçişler MatchService.GECISLER ile aynı (OYNANDI maçta işlem yok) -->
-                            <span class="sl-mac-islemler" th:if="${m.status != 'OYNANDI'}">
+                            <span sec:authorize="hasRole('ADMIN')" class="sl-mac-islemler" th:if="${m.status != 'OYNANDI'}">
                                 <a th:href="@{/turnuva/{tid}/fikstur/mac/{mid}/planla(tid=${seciliTurnuva.id},mid=${m.id})}"
                                    class="btn btn-sm"
                                    th:classappend="${m.status == 'PLANLANDI'} ? 'btn-outline-secondary' : 'btn-sl-ana'">

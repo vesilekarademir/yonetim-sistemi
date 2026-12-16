@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -21,6 +22,7 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -34,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class SahaSayfaTest {
 
     private static final LocalDate BUGUN = LocalDate.of(2027, 1, 10);
@@ -96,16 +99,16 @@ class SahaSayfaTest {
     @Test
     @DisplayName("Ekleme: kutucuklardan sporlar kaydedilir; aynı ad ve spor seçilmemesi formda Türkçe hata (değerler korunur)")
     void ekleme() throws Exception {
-        mvc.perform(post("/sahalar/yeni").param("ad", "Yeni").param("kapasite", "50").param("sporlar", "VOLEYBOL", "BASKETBOL"))
+        mvc.perform(post("/sahalar/yeni").with(csrf()).param("ad", "Yeni").param("kapasite", "50").param("sporlar", "VOLEYBOL", "BASKETBOL"))
                 .andExpect(redirectedUrl("/sahalar"))
                 .andExpect(flash().attribute("basari", "Saha eklendi: Yeni"));
         assertThat(sporlar(4)).isEqualTo("BASKETBOL,VOLEYBOL");
 
-        String h = html(post("/sahalar/yeni").param("ad", "STAD").param("konum", "Kuzey").param("sporlar", "FUTBOL"));
+        String h = html(post("/sahalar/yeni").with(csrf()).param("ad", "STAD").param("konum", "Kuzey").param("sporlar", "FUTBOL"));
         assertThat(h).contains("Bu adla bir saha zaten var.", "value=\"STAD\"", "value=\"Kuzey\"");
         assertThat(h.replaceAll("\\s+", " ")).containsPattern("value=\"FUTBOL\"[^>]*checked");
-        assertThat(html(post("/sahalar/yeni").param("ad", "X"))).contains("En az bir spor türü seçin.");
-        assertThat(html(post("/sahalar/yeni").param("ad", "X").param("kapasite", "0").param("sporlar", "FUTBOL")))
+        assertThat(html(post("/sahalar/yeni").with(csrf()).param("ad", "X"))).contains("En az bir spor türü seçin.");
+        assertThat(html(post("/sahalar/yeni").with(csrf()).param("ad", "X").param("kapasite", "0").param("sporlar", "FUTBOL")))
                 .contains("Kapasite sıfırdan büyük olmalı.");
     }
 
@@ -114,10 +117,10 @@ class SahaSayfaTest {
     void duzenleme() throws Exception {
         String f = html(get("/sahalar/2/duzenle")).replaceAll("\\s+", " ");
         assertThat(f).contains("Sahayı Düzenle").containsPattern("value=\"BASKETBOL\"[^>]*checked").doesNotContainPattern("value=\"FUTBOL\"[^>]*checked");
-        assertThat(html(post("/sahalar/1/duzenle").param("ad", "Stad").param("sporlar", "BASKETBOL")))
+        assertThat(html(post("/sahalar/1/duzenle").with(csrf()).param("ad", "Stad").param("sporlar", "BASKETBOL")))
                 .contains("Sahada Futbol turnuvalarına ait 1 iptal edilmemiş maç var; bu spor türü kaldırılamaz.");
         assertThat(sporlar(1)).isEqualTo("FUTBOL");
-        mvc.perform(post("/sahalar/1/duzenle").param("ad", "Stad 2").param("sporlar", "FUTBOL", "VOLEYBOL"))
+        mvc.perform(post("/sahalar/1/duzenle").with(csrf()).param("ad", "Stad 2").param("sporlar", "FUTBOL", "VOLEYBOL"))
                 .andExpect(redirectedUrl("/sahalar"));
         assertThat(sporlar(1)).isEqualTo("FUTBOL,VOLEYBOL");
     }
@@ -125,9 +128,9 @@ class SahaSayfaTest {
     @Test
     @DisplayName("Silme: maçsız saha silinir, maçlı saha flash hatasıyla kalır")
     void silme() throws Exception {
-        mvc.perform(post("/sahalar/1/sil")).andExpect(flash().attribute("hata",
+        mvc.perform(post("/sahalar/1/sil").with(csrf())).andExpect(flash().attribute("hata",
                 "Sahaya atanmış 1 maç (iptal edilenler dahil) olduğu için silinemez."));
-        mvc.perform(post("/sahalar/3/sil")).andExpect(flash().attribute("basari", "Saha silindi: Bos"));
+        mvc.perform(post("/sahalar/3/sil").with(csrf())).andExpect(flash().attribute("basari", "Saha silindi: Bos"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM venues", Long.class)).isEqualTo(2L);
     }
 

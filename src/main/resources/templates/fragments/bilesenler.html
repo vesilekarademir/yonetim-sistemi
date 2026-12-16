@@ -99,3 +99,8 @@
 
 </body>
 </html>
+
+<!-- ============================================================ rol rozeti (20. adım) -->
+<span th:fragment="rolRozeti(rol)" class="badge sl-rol-rozeti"
+      th:classappend="${rol == 'ADMIN'} ? 'sl-rol-admin' : 'sl-rol-hakem'"
+      th:text="${rol == 'ADMIN'} ? 'Yönetici' : 'Hakem'">Yönetici</span>

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -16,6 +17,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class TurnuvaSayfaTest {
 
     @Autowired
@@ -94,7 +97,7 @@ class TurnuvaSayfaTest {
     @Test
     @DisplayName("Geçerli form kaydedilir, detay sayfasına yönlenir ve flash mesajı taşır")
     void olustur() throws Exception {
-        mvc.perform(post("/turnuvalar/yeni").param("ad", "Yeni Lig").param("sporTuru", "VOLEYBOL")
+        mvc.perform(post("/turnuvalar/yeni").with(csrf()).param("ad", "Yeni Lig").param("sporTuru", "VOLEYBOL")
                         .param("baslangic", "2027-03-01").param("bitis", "2027-03-31"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/turnuvalar/*"))
@@ -107,7 +110,7 @@ class TurnuvaSayfaTest {
     @DisplayName("Form doğrulaması: boş ad, seçilmemiş spor, eksik tarihler Türkçe hata verir ve kayıt oluşmaz")
     void bosAlanlar() throws Exception {
         long once = turnuvaSayisi();
-        mvc.perform(post("/turnuvalar/yeni").param("ad", "  ").param("sporTuru", "")
+        mvc.perform(post("/turnuvalar/yeni").with(csrf()).param("ad", "  ").param("sporTuru", "")
                         .param("baslangic", "").param("bitis", ""))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
@@ -123,7 +126,7 @@ class TurnuvaSayfaTest {
     @DisplayName("Form doğrulaması: bitiş başlangıçtan önceyse Türkçe hata ve kayıt yok")
     void tersTarih() throws Exception {
         long once = turnuvaSayisi();
-        mvc.perform(post("/turnuvalar/yeni").param("ad", "Ters").param("sporTuru", "FUTBOL")
+        mvc.perform(post("/turnuvalar/yeni").with(csrf()).param("ad", "Ters").param("sporTuru", "FUTBOL")
                         .param("baslangic", "2027-05-01").param("bitis", "2027-04-01"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Bitiş tarihi başlangıç tarihinden önce olamaz.")));
@@ -133,7 +136,7 @@ class TurnuvaSayfaTest {
     @Test
     @DisplayName("Form doğrulaması: listede olmayan spor türü reddedilir")
     void gecersizSpor() throws Exception {
-        mvc.perform(post("/turnuvalar/yeni").param("ad", "Tenis").param("sporTuru", "TENIS")
+        mvc.perform(post("/turnuvalar/yeni").with(csrf()).param("ad", "Tenis").param("sporTuru", "TENIS")
                         .param("baslangic", "2027-05-01").param("bitis", "2027-05-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Spor türü seçilmelidir.")));
@@ -143,7 +146,7 @@ class TurnuvaSayfaTest {
     @DisplayName("Aynı adlı turnuva formun üstünde Türkçe mesajla gösterilir; 500 açılmaz")
     void ayniAd() throws Exception {
         long once = turnuvaSayisi();
-        mvc.perform(post("/turnuvalar/yeni").param("ad", "dolu lig").param("sporTuru", "FUTBOL")
+        mvc.perform(post("/turnuvalar/yeni").with(csrf()).param("ad", "dolu lig").param("sporTuru", "FUTBOL")
                         .param("baslangic", "2027-05-01").param("bitis", "2027-05-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
@@ -191,7 +194,7 @@ class TurnuvaSayfaTest {
                 "spor türü değiştirilemez");
         assertThat(html).containsPattern("<select id=\"sporTuruKilitli\"[^>]*disabled");
 
-        mvc.perform(post("/turnuvalar/{id}/duzenle", dolu).param("ad", "Dolu Lig 2").param("sporTuru", "FUTBOL")
+        mvc.perform(post("/turnuvalar/{id}/duzenle", dolu).with(csrf()).param("ad", "Dolu Lig 2").param("sporTuru", "FUTBOL")
                         .param("baslangic", "2026-01-01").param("bitis", "2030-12-31"))
                 .andExpect(redirectedUrl("/turnuvalar/" + dolu))
                 .andExpect(flash().attribute("basari", "Turnuva güncellendi: Dolu Lig 2"));
@@ -201,7 +204,7 @@ class TurnuvaSayfaTest {
     @Test
     @DisplayName("Kilitli spor türü istek elle değiştirilerek gönderilse de servis reddeder")
     void kilitliSporDegistirilemez() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/duzenle", dolu).param("ad", "Dolu Lig").param("sporTuru", "VOLEYBOL")
+        mvc.perform(post("/turnuvalar/{id}/duzenle", dolu).with(csrf()).param("ad", "Dolu Lig").param("sporTuru", "VOLEYBOL")
                         .param("baslangic", "2026-01-01").param("bitis", "2030-12-31"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Turnuvanın maçı olduğu için spor türü değiştirilemez.")));
@@ -222,12 +225,12 @@ class TurnuvaSayfaTest {
     @Test
     @DisplayName("Silme: boş turnuva silinir ve listeye dönülür; dolu turnuva silinmez ve detayda hata gösterilir")
     void silme() throws Exception {
-        mvc.perform(post("/turnuvalar/{id}/sil", bos))
+        mvc.perform(post("/turnuvalar/{id}/sil", bos).with(csrf()))
                 .andExpect(redirectedUrl("/turnuvalar"))
                 .andExpect(flash().attribute("basari", "Turnuva silindi: Bos Kupa"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tournaments WHERE id = ?", Long.class, bos)).isZero();
 
-        mvc.perform(post("/turnuvalar/{id}/sil", dolu))
+        mvc.perform(post("/turnuvalar/{id}/sil", dolu).with(csrf()))
                 .andExpect(redirectedUrl("/turnuvalar/" + dolu))
                 .andExpect(flash().attribute("hata", "Turnuvanın maçları ve başvuruları olduğu için silinemez."));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tournaments WHERE id = ?", Long.class, dolu)).isEqualTo(1);

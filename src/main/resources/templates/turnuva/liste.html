@@ -11,7 +11,7 @@
             <h1>Turnuvalar</h1>
             <p>Futbol, basketbol ve voleybol turnuvaları</p>
         </div>
-        <a th:href="@{/turnuvalar/yeni}" class="btn btn-sl-vurgu">
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/turnuvalar/yeni}" class="btn btn-sl-vurgu">
             <i class="bi bi-plus-lg"></i> Yeni Turnuva
         </a>
     </div>

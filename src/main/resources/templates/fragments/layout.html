@@ -3,10 +3,10 @@
   Ortak layout. Her sayfa şöyle kullanır:
     <html th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'puan')}">
   Parametreler: sayfanın <title> ve <main> öğeleri, navbar'da aktif menü kodu
-  (puan | turnuvalar | fikstur | takimlar | oyuncular | sahalar | istatistikler | yok).
+  (puan | turnuvalar | fikstur | takimlar | oyuncular | sahalar | istatistikler | kullanicilar | giris | yok).
   Hata sayfaları controller modeli olmadan da çalışır; fragment'ler model değerlerine bağımlı değildir.
 -->
-<html lang="tr" xmlns:th="http://www.thymeleaf.org" th:fragment="sayfa(baslik, icerik, aktif)">
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:fragment="sayfa(baslik, icerik, aktif)">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,7 +32,7 @@
 </html>
 
 <!-- ============================================================ navbar -->
-<nav th:fragment="navbar(aktif)" class="navbar navbar-expand-lg sl-navbar" data-bs-theme="dark">
+<nav th:fragment="navbar(aktif)" class="navbar navbar-expand-xl sl-navbar" data-bs-theme="dark">
     <div class="container">
         <a class="navbar-brand" th:href="@{/}">
             <i class="bi bi-trophy-fill"></i> Amatör Spor Ligi
@@ -42,7 +42,7 @@
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="slMenu">
-            <ul class="navbar-nav ms-auto gap-lg-1">
+            <ul class="navbar-nav ms-auto gap-xl-1">
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/}"
                        th:classappend="${aktif == 'puan'} ? 'active'"
@@ -92,6 +92,34 @@
                        th:attr="aria-current=${aktif == 'sahalar'} ? 'page' : null">
                         <i class="bi bi-geo-alt"></i> Sahalar
                     </a>
+                </li>
+            </ul>
+            <!--/* Oturum: girişsiz kullanıcıya "Giriş"; giriş yapmışa ad + rol açılır menüsü (Kullanıcılar, Çıkış: POST, CSRF'li) */-->
+            <ul class="navbar-nav ms-xl-2 sl-oturum">
+                <li class="nav-item" sec:authorize="!isAuthenticated()">
+                    <a class="nav-link" th:href="@{/giris}" th:classappend="${aktif == 'giris'} ? 'active'">
+                        <i class="bi bi-box-arrow-in-right"></i> Giriş
+                    </a>
+                </li>
+                <li class="nav-item dropdown" sec:authorize="isAuthenticated()" id="oturumKullanici">
+                    <a class="nav-link dropdown-toggle sl-oturum-kullanici" href="#" role="button" data-bs-toggle="dropdown"
+                       aria-expanded="false" th:classappend="${aktif == 'kullanicilar'} ? 'active'">
+                        <i class="bi bi-person-circle"></i>
+                        <span sec:authentication="name">kullanici</span>
+                        <th:block sec:authorize="hasRole('ADMIN')"><span th:replace="~{fragments/bilesenler :: rolRozeti('ADMIN')}"></span></th:block>
+                        <th:block sec:authorize="hasRole('REFEREE')"><span th:replace="~{fragments/bilesenler :: rolRozeti('REFEREE')}"></span></th:block>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li sec:authorize="hasRole('ADMIN')">
+                            <a class="dropdown-item" th:href="@{/kullanicilar}"><i class="bi bi-person-gear"></i> Kullanıcılar</a>
+                        </li>
+                        <li sec:authorize="hasRole('ADMIN')"><hr class="dropdown-divider"></li>
+                        <li>
+                            <form th:action="@{/cikis}" method="post">
+                                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
+                            </form>
+                        </li>
+                    </ul>
                 </li>
             </ul>
         </div>

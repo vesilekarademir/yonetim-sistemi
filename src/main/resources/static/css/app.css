@@ -1139,3 +1139,14 @@ body.sl-body {
 .sl-turnuva-renk-3 { border-left-color: #8e44ad; }
 .sl-turnuva-renk-4 { border-left-color: #c0392b; }
 .sl-turnuva-renk-5 { border-left-color: #16a085; }
+
+/* ============================================================ oturum ve roller (20. adım) */
+.sl-navbar .nav-link { white-space: nowrap; }
+.sl-oturum-kullanici { display: inline-flex; align-items: center; gap: .35rem; }
+.sl-rol-rozeti { font-weight: 600; letter-spacing: .02em; }
+.sl-rol-admin { background: var(--sl-vurgu); color: var(--sl-ana); }
+.sl-rol-hakem { background: #e9ecef; color: var(--sl-ana); }
+/* 1200–1399 px: menü + oturum menüsü tek satıra sığsın diye ana menüde yalnızca metin */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .sl-navbar #slMenu > ul:first-child .nav-link .bi { display: none; }
+}

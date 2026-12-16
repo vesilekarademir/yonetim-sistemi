@@ -522,3 +522,27 @@ Sorun: her takımın tarih sırasındaki sonuç dizisinde (ör. G G B G G G M) a
   - Futbol gol krallığında Tolga Şahin 4 golle birinci; ardından üç oyuncu 3 golle 2. sırada, sonraki sıra 5.
   - Oyuncu 33: sezon 7,00, son 3 maç 8,00, yükseliyor. Oyuncu 58: 6,80 → 5,67, düşüyor. Oyuncu 72'nin grafiğinde transfer çizgisi 07.11 ile 11.11 maçlarının arasında.
   - Merkez Kampüs Stadı'nın 30.11–06.12 haftasında 05.12 Cumartesi 14:00 ve 16:00 slotları dolu. Aynı günün doluluk tablosunda 4 dolu slot var (39 slot).
+
+## Adım 20: Giriş ve roller
+- **Erişim kuralı tek yerde, varsayılanı kapalı (`GuvenlikAyarlari`):**
+  - GET sayfaları herkese açık.
+  - Yönetim formlarının GET adresleri (`YONETIM_FORMLARI`) ve listede olmayan bütün POST'lar ADMIN ister.
+  - Yalnızca `/mac/*/sonuc` ADMIN ve REFEREE'ye açık.
+  - Yeni bir POST eklendiğinde kural unutulursa uç nokta açık kalmaz, kapalı kalır. Her controller'a `@PreAuthorize` yazmak yerine bu yolu seçtim; kural, URL'lerle birlikte tek dosyada okunabiliyor.
+- **Kullanıcılar `users` tablosunda (V11):**
+  - Şifre BCrypt özetidir. `KullaniciDetayServisi`, DB'deki rolü `ROLE_ADMIN` / `ROLE_REFEREE` yetkisine çevirir.
+  - Kullanıcı silinmez, `active = false` ile pasif yapılır; böylece sonuç giren hakemin kaydı korunur. Pasif hesap "Hesabınız pasif" mesajı alır, yanlış şifre ayrı mesaj alır.
+  - Kullanıcı adı büyük-küçük harf gözetmeden tekildir (`ux_users_username_lower`). Kişi kendi hesabını pasif yapamaz; bu yüzden en az bir aktif yönetici hep kalır.
+- **İlk yönetici dosyaya yazılmaz:** `users` tablosu boşsa açılışta `ADMIN_USERNAME` / `ADMIN_PASSWORD` ortam değişkenlerinden oluşturulur. Değişken yoksa ya da şifre 8 karakterden kısaysa yalnızca uyarı loglanır; uygulama salt okunur açılır. Şifre loglanmaz.
+- **Arayüz:**
+  - Yetkisi olmayan kullanıcı yönetim düğmelerini hiç görmez (`sec:authorize`). Turnuva detayındaki "silinemez" açıklaması gibi yönetim notları da gizlenir.
+  - Adres elle yazılırsa girişsiz kullanıcı giriş sayfasına yönlendirilir; giriş yaptıktan sonra istediği sayfaya döner. Yetkisi yetmeyen kullanıcı Türkçe 403 sayfasını görür.
+  - CSRF açık; Thymeleaf her `th:action` formuna `_csrf` alanını ekler, çıkış da CSRF'li POST'tur.
+  - Navbar'da kullanıcı adı ve rol rozeti bir açılır menüde (Kullanıcılar, Çıkış). Menü sığmadığı için navbar 1200 px altında katlanıyor, 1200–1399 px arasında ana menü ikonları gizleniyor.
+- **Testler:**
+  - JUnit: 486/486 geçti (415 eski + 71 yeni).
+  - `ErisimMatrisiTest`: 40 yönetim işleminin her biri için girişsiz → giriş sayfası, REFEREE → 403, ADMIN → erişim. Sonuç girişi için REFEREE ve ADMIN erişiyor. 18 görüntüleme sayfası girişsiz açılıyor. Ayrıca CSRF'siz ve geçersiz token'lı POST'un reddi ile rol bazlı düğme görünürlüğü test edildi.
+  - `KullaniciSayfaTest`: gerçek BCrypt kullanıcılarıyla giriş, çıkış ve kullanıcı yönetimi ekranı. `KullaniciServiceTest`: kurallar ve ilk yönetici. `HataSayfasiTest` +2: gerçek portta Türkçe 403 sayfası.
+  - Mevcut sayfa testlerine `@WithMockUser` (MacSayfaTest'te REFEREE, diğerlerinde ADMIN) ve her POST'a `.with(csrf())` eklendi.
+  - psql kısıt testleri 95/95 geçti.
+- **Tarayıcı:** Kontrolü, dev seed'i yüklenmiş `spor_ligi_test` veritabanında yaptım; dev veritabanının `users` tablosu boş kalsın ve senin `ADMIN_*` değişkenlerinle ilk yönetici oluşabilsin diye. İlk yönetici ortam değişkenlerinden oluştu. Yönetici Kullanıcılar sayfasından hakem ekledi. Hakemde planla/iptal düğmeleri yoktu, "Sonuç gir" vardı; `/turnuvalar/yeni` adresinde Türkçe 403 sayfası çıktı. Çıkıştan sonra yöneticide bütün düğmeler göründü. Girişsiz kullanıcı `/kullanicilar` adresinde giriş sayfasına yönlendirildi.

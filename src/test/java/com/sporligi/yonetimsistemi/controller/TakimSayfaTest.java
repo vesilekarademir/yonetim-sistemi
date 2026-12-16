@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -14,6 +15,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -27,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class TakimSayfaTest {
 
     @Autowired
@@ -94,12 +97,12 @@ class TakimSayfaTest {
     @Test
     @DisplayName("Ekleme: geçerli form kaydedilir ve detaya yönlenir; aynı ad formda Türkçe hatayla döner (500 değil)")
     void ekleme() throws Exception {
-        mvc.perform(post("/takimlar/yeni").param("ad", "Takim D").param("fakulte", "Tip"))
+        mvc.perform(post("/takimlar/yeni").with(csrf()).param("ad", "Takim D").param("fakulte", "Tip"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/takimlar/4"))
                 .andExpect(flash().attribute("basari", org.hamcrest.Matchers.containsString("Takım eklendi: Takim D")));
 
-        String h = html(post("/takimlar/yeni").param("ad", "takim a").param("fakulte", "X"));
+        String h = html(post("/takimlar/yeni").with(csrf()).param("ad", "takim a").param("fakulte", "X"));
         assertThat(h).contains("Bu adla bir takım zaten var.", "value=\"takim a\"", "value=\"X\"");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM teams", Long.class)).isEqualTo(4L);
     }
@@ -107,7 +110,7 @@ class TakimSayfaTest {
     @Test
     @DisplayName("Ekleme: boş ad Bean Validation hatası verir")
     void bosAd() throws Exception {
-        String h = html(post("/takimlar/yeni").param("ad", " "));
+        String h = html(post("/takimlar/yeni").with(csrf()).param("ad", " "));
         assertThat(h).contains("Takım adı boş olamaz.", "is-invalid");
     }
 
@@ -115,19 +118,19 @@ class TakimSayfaTest {
     @DisplayName("Düzenleme: form mevcut değerlerle açılır, kaydedilir; başka takımın adı reddedilir")
     void duzenleme() throws Exception {
         assertThat(html(get("/takimlar/1/duzenle"))).contains("Takımı Düzenle", "value=\"Takim A\"", "value=\"Hukuk\"");
-        mvc.perform(post("/takimlar/1/duzenle").param("ad", "Takim A2").param("fakulte", ""))
+        mvc.perform(post("/takimlar/1/duzenle").with(csrf()).param("ad", "Takim A2").param("fakulte", ""))
                 .andExpect(redirectedUrl("/takimlar/1"));
         assertThat(jdbc.queryForObject("SELECT name FROM teams WHERE id = 1", String.class)).isEqualTo("Takim A2");
-        assertThat(html(post("/takimlar/1/duzenle").param("ad", "Takim B"))).contains("Bu adla bir takım zaten var.");
+        assertThat(html(post("/takimlar/1/duzenle").with(csrf()).param("ad", "Takim B"))).contains("Bu adla bir takım zaten var.");
     }
 
     @Test
     @DisplayName("Silme: bağımlılığı olan takım silinmez (flash hata), olmayan silinir")
     void silme() throws Exception {
-        mvc.perform(post("/takimlar/2/sil"))
+        mvc.perform(post("/takimlar/2/sil").with(csrf()))
                 .andExpect(redirectedUrl("/takimlar/2"))
                 .andExpect(flash().attribute("hata", "Takımın maçları ve turnuva başvuruları olduğu için silinemez."));
-        mvc.perform(post("/takimlar/3/sil"))
+        mvc.perform(post("/takimlar/3/sil").with(csrf()))
                 .andExpect(redirectedUrl("/takimlar"))
                 .andExpect(flash().attribute("basari", "Takım silindi: Takim C"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM teams", Long.class)).isEqualTo(2L);

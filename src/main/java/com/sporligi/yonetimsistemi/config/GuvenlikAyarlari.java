@@ -1,0 +1,69 @@
+package com.sporligi.yonetimsistemi.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Erişim kuralları (20. adım).
+ * <ul>
+ *   <li>Girişsiz kullanıcı tüm görüntüleme (GET) sayfalarını açar.</li>
+ *   <li>REFEREE ek olarak maç sonucu ve oyuncu istatistiği girer/düzeltir ({@code /mac/{id}/sonuc}).</li>
+ *   <li>ADMIN her şeyi yapar: yönetim formlarının GET adresleri ve <b>bütün</b> POST'lar yalnızca ADMIN içindir.</li>
+ * </ul>
+ * Varsayılan "kapalı": listede olmayan her POST ADMIN ister. Yeni bir yönetim formu (GET) eklenirse
+ * {@link #YONETIM_FORMLARI} listesine yazılır. CSRF açıktır; Thymeleaf {@code th:action} olan her forma
+ * gizli {@code _csrf} alanını kendisi ekler. Girişsiz kullanıcı korumalı adreste giriş sayfasına,
+ * yetkisi yetmeyen kullanıcı Türkçe 403 sayfasına (templates/error/403.html) gider.
+ */
+@Configuration
+@EnableWebSecurity
+public class GuvenlikAyarlari {
+
+    /** Yalnızca ADMIN'in açabileceği form sayfaları (GET). */
+    static final String[] YONETIM_FORMLARI = {
+            "/takim-ekle",
+            "/turnuvalar/yeni", "/turnuvalar/*/duzenle",
+            "/takimlar/yeni", "/takimlar/*/duzenle",
+            "/oyuncular/yeni", "/oyuncular/*/duzenle",
+            "/sahalar/yeni", "/sahalar/*/duzenle",
+            "/turnuva/*/fikstur/mac/*/planla",
+            "/turnuva/*/fikstur/otomatik",
+            "/kullanicilar", "/kullanicilar/**",
+    };
+
+    @Bean
+    SecurityFilterChain guvenlikZinciri(HttpSecurity http) throws Exception {
+        http
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error", "/giris").permitAll()
+                        .requestMatchers("/mac/*/sonuc").hasAnyRole("ADMIN", "REFEREE")
+                        .requestMatchers(YONETIM_FORMLARI).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                        .anyRequest().hasRole("ADMIN"))
+                .formLogin(f -> f
+                        .loginPage("/giris")
+                        .loginProcessingUrl("/giris")
+                        .usernameParameter("kullaniciAdi")
+                        .passwordParameter("sifre")
+                        .failureHandler((istek, yanit, hata) -> yanit.sendRedirect(istek.getContextPath()
+                                + (hata instanceof DisabledException ? "/giris?pasif" : "/giris?hata")))
+                        .permitAll())
+                .logout(l -> l
+                        .logoutUrl("/cikis")
+                        .logoutSuccessUrl("/giris?cikis")
+                        .permitAll());
+        return http.build();
+    }
+
+    @Bean
+    PasswordEncoder sifreKodlayici() {
+        return new BCryptPasswordEncoder();
+    }
+}

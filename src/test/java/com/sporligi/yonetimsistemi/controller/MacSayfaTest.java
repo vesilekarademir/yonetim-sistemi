@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -21,6 +22,7 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -35,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-referee", roles = "REFEREE")
 class MacSayfaTest {
 
     private static final LocalDate BUGUN = LocalDate.of(2027, 1, 10);
@@ -121,14 +124,14 @@ class MacSayfaTest {
                 .andExpect(redirectedUrl("/mac/" + GELECEK))
                 .andExpect(flash().attribute("hata",
                         "Maçın tarihi (12.01.2027) henüz gelmedi; sonuç maç günü veya sonrasında girilebilir."));
-        String sayfa = html(post("/mac/{id}/sonuc", GELECEK).param("ev", "1").param("dep", "0"));
+        String sayfa = html(post("/mac/{id}/sonuc", GELECEK).with(csrf()).param("ev", "1").param("dep", "0"));
         assertThat(sayfa).contains("henüz gelmedi");
         assertThat(durum(GELECEK)).isEqualTo("PLANLANDI");
     }
 
     /** Sonuç POST'u. oyuncular: "id:gol:puan" (oynadı işaretli). */
     private MockHttpServletRequestBuilder sonuc(long mac, String ev, String dep, String... oyuncular) {
-        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).param("ev", ev).param("dep", dep);
+        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).with(csrf()).param("ev", ev).param("dep", dep);
         for (String o : oyuncular) {
             String[] p = o.split(":", -1);
             istek.param("oynadi", p[0]).param("gol_" + p[0], p[1]).param("asist_" + p[0], "0").param("puan_" + p[0], p[2]);
@@ -138,7 +141,7 @@ class MacSayfaTest {
 
     /** Sonuç POST'u, asistle. oyuncular: "id:gol:asist:puan". */
     private MockHttpServletRequestBuilder sonucAsistli(long mac, String ev, String dep, String... oyuncular) {
-        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).param("ev", ev).param("dep", dep);
+        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).with(csrf()).param("ev", ev).param("dep", dep);
         for (String o : oyuncular) {
             String[] p = o.split(":", -1);
             istek.param("oynadi", p[0]).param("gol_" + p[0], p[1]).param("asist_" + p[0], p[2]).param("puan_" + p[0], p[3]);

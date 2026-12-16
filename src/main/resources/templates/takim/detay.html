@@ -21,15 +21,15 @@
                 <div class="sl-aciklama" th:text="${takim.facultyOrCity != null} ? ${takim.facultyOrCity} : 'Fakülte / bölüm belirtilmemiş'">Fakülte</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a th:href="@{/takimlar/{id}/duzenle(id=${takim.id})}" class="btn btn-outline-secondary">
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/takimlar/{id}/duzenle(id=${takim.id})}" class="btn btn-outline-secondary">
                     <i class="bi bi-pencil"></i> Düzenle
                 </a>
-                <form th:action="@{/takimlar/{id}/sil(id=${takim.id})}" method="post" class="d-inline"
+                <form sec:authorize="hasRole('ADMIN')" th:action="@{/takimlar/{id}/sil(id=${takim.id})}" method="post" class="d-inline"
                       th:if="${silmeEngeli == null}"
                       onsubmit="return confirm('Takım silinsin mi? Bu işlem geri alınamaz.');">
                     <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i> Sil</button>
                 </form>
-                <button type="button" class="btn btn-outline-danger" disabled
+                <button sec:authorize="hasRole('ADMIN')" type="button" class="btn btn-outline-danger" disabled
                         th:if="${silmeEngeli != null}" th:title="${silmeEngeli}">
                     <i class="bi bi-trash"></i> Sil
                 </button>
@@ -51,7 +51,7 @@
                 </div>
             </div>
         </div>
-        <div class="sl-kart-alt" th:if="${silmeEngeli != null}" id="silmeEngeli">
+        <div sec:authorize="hasRole('ADMIN')" class="sl-kart-alt" th:if="${silmeEngeli != null}" id="silmeEngeli">
             <i class="bi bi-info-circle"></i> <span th:text="${silmeEngeli}">Silinemez.</span>
         </div>
     </section>

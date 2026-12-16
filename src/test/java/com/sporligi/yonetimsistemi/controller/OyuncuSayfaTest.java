@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -22,6 +23,7 @@ import java.time.ZoneId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -36,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@WithMockUser(username = "test-admin", roles = "ADMIN")
 class OyuncuSayfaTest {
 
     private static final LocalDate BUGUN = LocalDate.of(2027, 1, 10);
@@ -129,19 +132,19 @@ class OyuncuSayfaTest {
     @Test
     @DisplayName("Ekleme ve düzenleme: aynı öğrenci no formda Türkçe hatayla döner, değerler korunur")
     void eklemeDuzenleme() throws Exception {
-        mvc.perform(post("/oyuncular/yeni").param("ad", "Ece").param("soyad", "Er").param("ogrenciNo", "S9"))
+        mvc.perform(post("/oyuncular/yeni").with(csrf()).param("ad", "Ece").param("soyad", "Er").param("ogrenciNo", "S9"))
                 .andExpect(redirectedUrl("/oyuncular/4"));
-        String h = html(post("/oyuncular/yeni").param("ad", "Ece").param("soyad", "Er").param("ogrenciNo", "S1"));
+        String h = html(post("/oyuncular/yeni").with(csrf()).param("ad", "Ece").param("soyad", "Er").param("ogrenciNo", "S1"));
         assertThat(h).contains("Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.", "value=\"Ece\"", "value=\"S1\"");
-        assertThat(html(post("/oyuncular/2/duzenle").param("ad", "Can").param("soyad", "Demir").param("ogrenciNo", "S1")))
+        assertThat(html(post("/oyuncular/2/duzenle").with(csrf()).param("ad", "Can").param("soyad", "Demir").param("ogrenciNo", "S1")))
                 .contains("Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.");
-        assertThat(html(post("/oyuncular/yeni").param("ad", "").param("soyad", "X"))).contains("Ad boş olamaz.");
+        assertThat(html(post("/oyuncular/yeni").with(csrf()).param("ad", "").param("soyad", "X"))).contains("Ad boş olamaz.");
     }
 
     @Test
     @DisplayName("Transfer: başarılı transfer detaya yönlenir; eski kayıt kapanır, yeni kayıt aynı gün başlar")
     void transfer() throws Exception {
-        mvc.perform(post("/oyuncular/1/transfer").param("takimId", "2").param("tarih", "2027-01-08").param("forma", "11"))
+        mvc.perform(post("/oyuncular/1/transfer").with(csrf()).param("takimId", "2").param("tarih", "2027-01-08").param("forma", "11"))
                 .andExpect(redirectedUrl("/oyuncular/1"))
                 .andExpect(flash().attribute("basari", containsString("Takim B kadrosunda (forma 11)")));
         assertThat(aktifKayit(1)).isEqualTo("2#11@2027-01-08");
@@ -156,7 +159,7 @@ class OyuncuSayfaTest {
     @Test
     @DisplayName("Transfer hatası formda gösterilir ve girilen değerler korunur (dolu forma)")
     void transferHatasi() throws Exception {
-        String h = html(post("/oyuncular/1/transfer").param("takimId", "2").param("tarih", "2027-01-08").param("forma", "10"));
+        String h = html(post("/oyuncular/1/transfer").with(csrf()).param("takimId", "2").param("tarih", "2027-01-08").param("forma", "10"));
         assertThat(h).contains("10 numaralı forma Takim B takımında başka bir aktif oyuncuda.",
                 "value=\"2027-01-08\"", "value=\"10\"");
         assertThat(h.replaceAll("\\s+", " ")).containsPattern("value=\"2\" selected");
@@ -166,25 +169,25 @@ class OyuncuSayfaTest {
     @Test
     @DisplayName("Transfer: sonraki istatistikle çelişen tarih maçı adıyla reddedilir; geçersiz tarih Türkçe hata")
     void transferIstatistikVeBicim() throws Exception {
-        assertThat(html(post("/oyuncular/1/transfer").param("takimId", "2").param("tarih", "2027-01-05").param("forma", "11")))
+        assertThat(html(post("/oyuncular/1/transfer").with(csrf()).param("takimId", "2").param("tarih", "2027-01-05").param("forma", "11")))
                 .contains("05.01.2027 Takim A – Takim B");
-        assertThat(html(post("/oyuncular/1/transfer").param("takimId", "2").param("tarih", "abc").param("forma", "11")))
+        assertThat(html(post("/oyuncular/1/transfer").with(csrf()).param("takimId", "2").param("tarih", "abc").param("forma", "11")))
                 .contains("Tarih geçersiz.");
-        assertThat(html(post("/oyuncular/1/transfer").param("takimId", "2").param("tarih", "2027-01-08").param("forma", "120")))
+        assertThat(html(post("/oyuncular/1/transfer").with(csrf()).param("takimId", "2").param("tarih", "2027-01-08").param("forma", "120")))
                 .contains("Forma numarası 0 ile 99 arasında olmalı.");
     }
 
     @Test
     @DisplayName("Kadroya ekleme ve kadrodan çıkarma")
     void kadroIslemleri() throws Exception {
-        mvc.perform(post("/oyuncular/2/kadroya-ekle").param("takimId", "1").param("tarih", "2027-01-09").param("forma", "5"))
+        mvc.perform(post("/oyuncular/2/kadroya-ekle").with(csrf()).param("takimId", "1").param("tarih", "2027-01-09").param("forma", "5"))
                 .andExpect(redirectedUrl("/oyuncular/2"))
                 .andExpect(flash().attribute("basari", "Oyuncu Takim A kadrosuna eklendi (forma 5)."));
         assertThat(aktifKayit(2)).isEqualTo("1#5@2027-01-09");
 
-        assertThat(html(post("/oyuncular/2/kadrodan-cikar").param("tarih", "2027-01-09")))
+        assertThat(html(post("/oyuncular/2/kadrodan-cikar").with(csrf()).param("tarih", "2027-01-09")))
                 .contains("katılış tarihinden (09.01.2027) sonra olmalı");
-        mvc.perform(post("/oyuncular/2/kadrodan-cikar").param("tarih", "2027-01-10"))
+        mvc.perform(post("/oyuncular/2/kadrodan-cikar").with(csrf()).param("tarih", "2027-01-10"))
                 .andExpect(redirectedUrl("/oyuncular/2"));
         assertThat(aktifKayit(2)).isEqualTo("yok");
     }
