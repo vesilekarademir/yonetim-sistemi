@@ -1279,8 +1279,36 @@ body.sl-body {
 }
 
 /* static/img/stadyum.jpg varsa (StandingController kontrol eder) fotoğraf, yoksa yukarıdaki desen */
+/*
+ * Fotoğraflı hero (static/img/stadyum.jpg varsa). Katmanlar üstten alta: fotoğraf, ardından yedek
+ * CSS çim şeritleri. Fotoğraf yüklenemezse şeritler görünür. Odak: sahanın ortası (fotoğrafta ~%60 yükseklik).
+ * Metnin okunması için koyu yeşilden şeffafa giden katman ::after'dadır.
+ */
 .sl-hero.sl-hero-foto {
-    background: #14532d url("../img/stadyum.jpg") center / cover no-repeat;
+    background:
+        url("../img/stadyum.jpg") center 60% / cover no-repeat,
+        repeating-linear-gradient(90deg, #1b7a3e 0 9%, #166c36 9% 18%);
+    min-height: 18rem;
+}
+
+.sl-hero.sl-hero-foto::after {
+    background:
+        linear-gradient(90deg, rgba(11, 61, 46, 0.94) 0%, rgba(11, 61, 46, 0.72) 40%, rgba(11, 61, 46, 0.15) 100%),
+        linear-gradient(0deg, rgba(11, 61, 46, 0.55) 0%, rgba(11, 61, 46, 0) 55%);
+}
+
+/* Telefonda 800 px'lik küçük dosya; metin tüm genişliği kapladığı için katman alttan yukarı koyulaşır */
+@media (max-width: 767.98px) {
+    .sl-hero.sl-hero-foto {
+        background:
+            url("../img/stadyum-mobil.jpg") center 60% / cover no-repeat,
+            repeating-linear-gradient(90deg, #1b7a3e 0 9%, #166c36 9% 18%);
+        min-height: 0;
+    }
+
+    .sl-hero.sl-hero-foto::after {
+        background: linear-gradient(0deg, rgba(11, 61, 46, 0.95) 0%, rgba(11, 61, 46, 0.78) 55%, rgba(11, 61, 46, 0.35) 100%);
+    }
 }
 
 .sl-hero-saha {

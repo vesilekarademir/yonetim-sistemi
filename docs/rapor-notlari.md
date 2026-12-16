@@ -562,3 +562,11 @@ Sorun: her takımın tarih sırasındaki sonuç dizisinde (ör. G G B G G G M) a
 - **Mobil:** hero 375 px'de kısalır; son sonuçlar şeridi telefonda yana kayan (scroll-snap) kartlara döner, takım adları kırpılmaz. Puan tablosunda form sütunu 576 px altında gizlenir. 23 sayfada yatay taşma ölçüldü: yok.
 - **Testler:** `StandingControllerTest` +2 (hero, sıradaki maç, son sonuçlar skorbordu, form rozetleri; boş durum mesajları). Ekran görüntüleri yeni tasarımla yeniden alındı; yönetici oturumu gerektiren sonuç girişi görüntüsü yerine herkese açık maç detayı kullanıldı (ekranda şifre olmasın diye).
 - **Sonuç:** JUnit 488/488 (`TurnuvaSayfaTest` başlık bağlantısı sınıf adı için güncellendi: `sl-baslik-link` → `sl-hero-baslik`), psql 95/95.
+
+## v1.2: Hero fotoğrafı
+- **Fotoğraf seçimi:** Unsplash'ten ücretsiz lisanslı, gece ışıklandırmalı bir kampüs futbol sahası (Brother Yoon). Sponsor panolu ve tanınabilir stadyum fotoğrafları elendi; seçilen görselde logo yok, kişiler seçilemeyecek kadar küçük siluetler. Kaynak README'nin "Görsel kaynakları" bölümünde.
+- **İki boyut:** `stadyum.jpg` 1920 px (214 KB), `stadyum-mobil.jpg` 800 px (43 KB), ikisi de kalite 75. 767,98 px altında media query küçük dosyayı seçer; telefon 1920 px'lik dosyayı indirmez.
+- **Okunabilirlik:** masaüstünde katman soldan sağa koyulaşır (metin solda: `rgba(11,61,46,.94)` → `.15`), fotoğrafın sağ tarafı açık kalır; mobilde metin tüm genişlikte olduğu için katman alttan yukarı. Odak `center 60%` (saha ortası).
+- **Yedek:** `background` iki katmanlı: fotoğrafın altında CSS çim şeritleri; dosya yüklenemezse desen görünür. Dosya hiç yoksa controller `sl-hero-foto` sınıfını eklemez ve SVG saha çizgileri de görünür (v1.1 davranışı).
+- **Testler:** `StandingControllerTest` beklentisi "fotoğraflı hero" olarak güncellendi. Genel arka plana ayrıca doku eklenmedi; v1.1'deki çok soluk çim şeritleri zaten var.
+- **Sonuç:** JUnit 488/488 geçti. DB değişmediği için psql testleri çalıştırılmadı.

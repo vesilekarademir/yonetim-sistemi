@@ -100,7 +100,7 @@ class StandingControllerTest {
 
         org.assertj.core.api.Assertions.assertThat(html)
                 .contains("sl-hero", "sl-hero-saha", "sl-spor-FUTBOL")
-                .doesNotContain("sl-hero-foto")                       // static/img/stadyum.jpg yok: CSS saha deseni
+                .contains("sl-hero-foto")                             // static/img/stadyum.jpg var: fotoğraflı hero
                 .contains("id=\"siradakiMac\"", "href=\"/mac/" + sonraki + "\"", "16:30", "Saha 1")
                 .doesNotContain("Sonuç bekleniyor")
                 .contains("sl-skorbord-kart", "href=\"/mac/" + oynanan + "\"", "sl-kazanan")

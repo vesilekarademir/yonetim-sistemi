@@ -42,7 +42,7 @@ Futbol temalı arayüz (v1.1). Gerçek bir kulüp, lig veya marka tasarımı kul
 
 - **Renkler** (`static/css/app.css` değişkenleri): koyu çim yeşili `#0b3d2e` (navbar, footer, başlıklar, tablo başlığı), saha yeşili `#15803d` (düğmeler, bağlantılar), açık çim tonu `#dcfce7` (zemin dokuları), sarı kart sarısı `#facc15` (aktif menü çizgisi, skor, P sütunu), skorbord koyusu `#111827`. Metin kontrastı WCAG AA'yı karşılar (sarı yalnızca koyu zemin ya da koyu metinle kullanılır).
 - **Yazı tipleri:** başlıklarda Oswald, gövdede Inter (Google Fonts).
-- **Ana sayfa hero:** CSS çim şeritleri (`repeating-linear-gradient`) ve SVG saha çizgileri üzerinde koyu yarı saydam katman. `src/main/resources/static/img/stadyum.jpg` dosyası eklenirse hero onu arka plan olarak kullanır.
+- **Ana sayfa hero:** CSS çim şeritleri (`repeating-linear-gradient`) ve SVG saha çizgileri üzerinde koyu yarı saydam katman. Hero arka planı gece ışıkları altındaki bir futbol sahası fotoğrafıdır (`static/img/stadyum.jpg`, 1920 px, 214 KB; telefonda 800 px'lik `stadyum-mobil.jpg`, 43 KB). Üzerinde metnin okunması için koyu yeşilden şeffafa giden bir katman var; fotoğraf yüklenemezse CSS çim deseni görünür.
 - **Bileşenler:** skorbord tarzı skor kutuları (eş genişlikli rakamlar), yeşil üst kenarlıklı kartlar, puan tablosunda lider (yeşil) ve küme düşme (kırmızı) şeritleri ile son 5 maç form rozetleri. Basketbol ve voleybol turnuvalarında hero vurgusu turuncu / mavi olur.
 - Bütün stiller tek dosyada (`app.css`); ortak parçalar `fragments/layout.html` ve `fragments/bilesenler.html`. Sayfaya özel stil yok. 375 px mobil genişlikte bütün sayfalar kontrol edildi.
 
@@ -134,3 +134,8 @@ src/main/resources/
   static/css/   app.css
 docs/           proje tanımı, rapor, sunum hazırlığı, ekran görüntüleri
 ```
+
+## Görsel kaynakları
+
+- **Hero arka planı** (`src/main/resources/static/img/stadyum.jpg`, `stadyum-mobil.jpg`): "A soccer field is lit up at night", fotoğrafçı **Brother Yoon** ([@brother_yoon](https://unsplash.com/@brother_yoon)), kaynak: Unsplash, [fotoğraf sayfası](https://unsplash.com/photos/a-soccer-field-is-lit-up-at-night-y6A3qPIQo3w). [Unsplash Lisansı](https://unsplash.com/license) ile ücretsiz kullanılır; fotoğraf 1920 ve 800 px genişliğe küçültüldü (kalite 75).
+- Logo (top ikonu) ve saha çizgileri projeye özel çizilmiş SVG'lerdir.
