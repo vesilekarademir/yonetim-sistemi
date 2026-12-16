@@ -187,8 +187,43 @@
 
     <!-- ===================================================== Form grafiği (19. adım) -->
     <section class="sl-kart" id="sparkline">
-        <div class="sl-kart-baslik"><h2><i class="bi bi-graph-up"></i> Form grafiği</h2></div>
-        <div class="sl-kart-govde sl-aciklama">Maç maç performans puanı grafiği (sparkline) sonraki adımda bu alana eklenecek.</div>
+        <div class="sl-kart-baslik">
+            <h2><i class="bi bi-graph-up"></i> Form grafiği</h2>
+            <span class="sl-aciklama">Maç maç performans puanı (1–10)</span>
+        </div>
+        <div class="sl-kart-govde">
+            <p class="sl-aciklama mb-0" th:if="${sparkline == null}">Henüz puanı girilmiş maç yok.</p>
+            <div class="row g-3 align-items-center" th:if="${sparkline != null}">
+                <div class="col-lg-8">
+                    <svg th:replace="~{fragments/sparkline :: sparkline(${sparkline}, 'sl-sparkline-buyuk')}"></svg>
+                </div>
+                <div class="col-lg-4">
+                    <div class="sl-mini-istatistikler sl-mini-izgara" id="formOzeti">
+                        <div>
+                            <span class="sl-mini-deger" th:text="${#numbers.formatDecimal(formOzeti.sezonOrtalamasi, 1, 2, 'COMMA')}">7,00</span>
+                            <span class="sl-mini-etiket">sezon ortalaması</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger" th:text="${#numbers.formatDecimal(formOzeti.son3Ortalamasi, 1, 2, 'COMMA')}">7,00</span>
+                            <span class="sl-mini-etiket">son 3 maç</span>
+                        </div>
+                        <div>
+                            <span class="sl-mini-deger sl-trend" th:classappend="|sl-trend-${formOzeti.trend}|" th:switch="${formOzeti.trend}"
+                                  th:title="${formOzeti.trend == 'YETERSIZ'} ? 'Trend için en az 4 puanlı maç gerekir' : |Son 3 maç − sezon: ${#numbers.formatDecimal(formOzeti.fark, 1, 2, 'COMMA')}|">
+                                <th:block th:case="'YUKSELIYOR'"><i class="bi bi-arrow-up-right"></i> Yükseliyor</th:block>
+                                <th:block th:case="'DUSUYOR'"><i class="bi bi-arrow-down-right"></i> Düşüyor</th:block>
+                                <th:block th:case="'SABIT'"><i class="bi bi-arrow-right"></i> Sabit</th:block>
+                                <th:block th:case="*">—</th:block>
+                            </span>
+                            <span class="sl-mini-etiket">trend (eşik ±0,5)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="sl-kart-alt sl-lejant" th:if="${sparkline != null}">
+            <span>Noktaların üzerine gelince tarih, rakip ve puan görünür · noktalı yatay çizgi: sezon ortalaması · kırmızı kesikli dikey çizgi: transfer</span>
+        </div>
     </section>
 
     <!-- ===================================================== Sezon toplamları -->

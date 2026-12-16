@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- Günlük doluluk (18. adım): bütün sahalar × saat ızgarası, SQL'de generate_series + CROSS JOIN (VenueRepository.gunlukTakvim) -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'sahalar')}">
+<head>
+    <title>Günlük saha doluluğu · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sl-yol">
+            <li class="breadcrumb-item"><a th:href="@{/sahalar}">Sahalar</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Günlük doluluk</li>
+        </ol>
+    </nav>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <div>
+                <h1 class="sl-detay-baslik">Günlük doluluk</h1>
+                <div class="sl-aciklama" id="seciliGun" th:text="${#temporals.format(tarih, 'dd.MM.yyyy EEEE', new java.util.Locale('tr', 'TR'))}">07.12.2026 Pazartesi</div>
+            </div>
+            <form th:action="@{/sahalar/takvim}" method="get" class="sl-form d-flex gap-2 align-items-end">
+                <div>
+                    <label for="tarih" class="form-label">Gün</label>
+                    <input type="date" id="tarih" name="tarih" class="form-control form-control-sm" th:value="${tarih}">
+                </div>
+                <button type="submit" class="btn btn-sm btn-sl-ana">Göster</button>
+            </form>
+        </div>
+        <div class="sl-kart-govde d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="btn-group" role="group" aria-label="Gün">
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{/sahalar/takvim(tarih=${tarih.minusDays(1)})}"><i class="bi bi-chevron-left"></i> Önceki gün</a>
+                <a class="btn btn-sm btn-outline-secondary" th:classappend="${tarih == bugun} ? 'active'" th:href="@{/sahalar/takvim}">Bugün</a>
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{/sahalar/takvim(tarih=${tarih.plusDays(1)})}">Sonraki gün <i class="bi bi-chevron-right"></i></a>
+            </div>
+            <span class="sl-aciklama" th:text="|${takvim.doluSlot()} dolu / ${takvim.toplamSlot()} slot|">2 dolu / 39 slot</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table sl-tablo sl-takvim mb-0" id="gunlukTakvim">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-takvim-saat">Saat</th>
+                    <th scope="col" th:each="sut : ${takvim.sutunlar}" class="sl-metin">
+                        <a th:href="@{/sahalar/{id}/takvim(id=${sut.sahaId},hafta=${tarih})}" class="text-reset" th:text="${sut.baslik}">Saha</a>
+                    </th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(takvim.sutunlar)}">
+                    <td class="sl-bos">Henüz saha yok.</td>
+                </tr>
+                <tr th:each="satir : ${takvim.satirlar}" th:unless="${#lists.isEmpty(takvim.sutunlar)}">
+                    <th scope="row" class="sl-takvim-saat" th:text="${#temporals.format(satir.saat, 'HH:mm')}">14:00</th>
+                    <td th:each="h : ${satir.hucreler}" th:classappend="${h.bos()} ? 'sl-takvim-bos'" th:title="${h.bos()} ? 'Boş slot'">
+                        <th:block th:each="m : ${h.maclar}"><a th:replace="~{fragments/bilesenler :: takvimMaci(${m})}"></a></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="sl-kart-alt sl-lejant">
+            <span>Saha adına tıklayınca o haftanın saha takvimi açılır · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir</span>
+        </div>
+    </section>
+</main>
+</body>
+</html>

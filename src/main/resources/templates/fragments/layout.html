@@ -86,7 +86,13 @@
                         <i class="bi bi-person-badge"></i> Oyuncular
                     </a>
                 </li>
-                <li th:replace="~{fragments/layout :: menuYakinda('Sahalar', 'bi-geo-alt')}"></li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/sahalar}"
+                       th:classappend="${aktif == 'sahalar'} ? 'active'"
+                       th:attr="aria-current=${aktif == 'sahalar'} ? 'page' : null">
+                        <i class="bi bi-geo-alt"></i> Sahalar
+                    </a>
+                </li>
             </ul>
         </div>
     </div>

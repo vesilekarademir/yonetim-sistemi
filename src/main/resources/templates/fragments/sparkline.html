@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--
+  Sparkline (inline SVG, kütüphanesiz). Koordinatlar dto/Sparkline'dan gelir; işaretleme burada üretilir.
+  Kullanım: <svg th:replace="~{fragments/sparkline :: sparkline(${s}, 'sl-sparkline-buyuk')}"></svg>
+  Katmanlar (alttan üste): transfer çizgileri, ortalama çizgisi, puan çizgisi, noktalar.
+  Her noktanın ve transfer çizgisinin <title>'ı fare üzerine gelince tarayıcı ipucu olarak görünür.
+-->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<body>
+<svg th:fragment="sparkline(s, sinif)" xmlns="http://www.w3.org/2000/svg" class="sl-sparkline" th:classappend="${sinif}"
+     th:attr="viewBox=|0 0 ${s.genislik} ${s.yukseklik}|,width=${s.genislik},height=${s.yukseklik}"
+     role="img" th:aria-label="|${#lists.size(s.noktalar)} maçlık performans puanı grafiği|">
+    <g th:each="t : ${s.transferler}" class="sl-spark-transfer">
+        <line th:attr="x1=${t.x},x2=${t.x},y1=0,y2=${s.yukseklik}"/>
+        <!-- geniş, görünmez çizgi: ipucu için daha kolay hedef -->
+        <line class="sl-spark-hedef" th:attr="x1=${t.x},x2=${t.x},y1=0,y2=${s.yukseklik}"><title th:text="${t.etiket}">Transfer</title></line>
+    </g>
+    <line th:if="${s.ortalamaY != null}" class="sl-spark-ortalama"
+          th:attr="x1=0,x2=${s.genislik},y1=${s.ortalamaY},y2=${s.ortalamaY}"><title>Sezon ortalaması</title></line>
+    <polyline class="sl-spark-cizgi" th:attr="points=${s.cizgi}"/>
+    <circle th:each="n, d : ${s.noktalar}" class="sl-spark-nokta" th:classappend="${d.last} ? 'sl-spark-son'"
+            th:attr="cx=${n.x},cy=${n.y},r=${s.yukseklik >= 60} ? 3.5 : 1.8"><title th:text="${n.etiket}">Tarih · Rakip · Puan</title></circle>
+</svg>
+</body>
+</html>

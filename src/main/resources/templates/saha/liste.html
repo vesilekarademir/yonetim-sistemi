@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- Saha listesi: uygun sporlar (venue_sports, string_agg) ve maç sayıları (LEFT JOIN + COUNT FILTER) -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'sahalar')}">
+<head>
+    <title>Sahalar · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Sahalar</h1>
+        <p>Sahalar, uygun oldukları spor türleri ve müsaitlik takvimleri</p>
+    </div>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|${#lists.size(sahalar)} saha|">3 saha</h2>
+            <div class="d-flex flex-wrap gap-2">
+                <a th:href="@{/sahalar/takvim}" class="btn btn-sm btn-outline-secondary text-nowrap">
+                    <i class="bi bi-grid-3x3"></i> Günlük doluluk
+                </a>
+                <a th:href="@{/sahalar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
+                    <i class="bi bi-plus-lg"></i> Yeni Saha
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover sl-tablo" id="sahaListesi">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Saha</th>
+                    <th scope="col" class="sl-metin">Uygun sporlar</th>
+                    <th scope="col" class="sl-sayi d-none d-md-table-cell">Kapasite</th>
+                    <th scope="col" class="sl-sayi" title="İptal edilmemiş maç sayısı">Maç</th>
+                    <th scope="col" class="sl-sayi" title="Bugün ve sonrasına planlanmış maçlar">Yaklaşan</th>
+                    <th scope="col" class="sl-metin text-end">İşlem</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(sahalar)}">
+                    <td colspan="6" class="sl-bos">Henüz saha yok.</td>
+                </tr>
+                <tr th:each="s : ${sahalar}">
+                    <td class="sl-metin fw-semibold">
+                        <a th:href="@{/sahalar/{id}/takvim(id=${s.id})}" th:text="${s.ad}">Saha</a>
+                        <div class="sl-alt-metin" th:text="${s.konum}">Konum</div>
+                    </td>
+                    <td class="sl-metin">
+                        <th:block th:if="${s.sporlar != null}" th:each="spor : ${#strings.arraySplit(s.sporlar, ',')}">
+                            <span th:replace="~{fragments/bilesenler :: sporRozeti(${spor})}"></span>
+                        </th:block>
+                        <span th:if="${s.sporlar == null}" class="sl-aciklama">—</span>
+                    </td>
+                    <td class="sl-sayi d-none d-md-table-cell" th:text="${s.kapasite != null} ? ${#numbers.formatInteger(s.kapasite, 1, 'POINT')} : '—'">800</td>
+                    <td class="sl-sayi" th:text="${s.aktifMac}">0</td>
+                    <td class="sl-sayi" th:text="${s.yaklasanMac}">0</td>
+                    <td class="sl-metin text-end text-nowrap">
+                        <a th:href="@{/sahalar/{id}/takvim(id=${s.id})}" class="btn btn-sm btn-outline-secondary" title="Haftalık takvim">
+                            <i class="bi bi-calendar-week"></i><span class="d-none d-lg-inline"> Takvim</span>
+                        </a>
+                        <a th:href="@{/sahalar/{id}/duzenle(id=${s.id})}" class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <form th:if="${s.tumMac == 0}" th:action="@{/sahalar/{id}/sil(id=${s.id})}" method="post" class="d-inline"
+                              onsubmit="return confirm('Saha silinsin mi? Bu işlem geri alınamaz.');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
+                        </form>
+                        <button th:if="${s.tumMac > 0}" type="button" class="btn btn-sm btn-outline-danger" disabled
+                                th:title="|Sahaya atanmış ${s.tumMac} maç (iptal edilenler dahil) olduğu için silinemez.|">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="sl-kart-alt sl-lejant">
+            <span>Maçı olan saha silinemez (silme butonunun üzerine gelince nedeni görünür).</span>
+        </div>
+    </section>
+</main>
+</body>
+</html>

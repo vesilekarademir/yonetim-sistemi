@@ -181,6 +181,9 @@ public class OyuncuController {
         model.addAttribute("aktifKayit", aktif);
         model.addAttribute("maclar", oyuncuService.macIstatistikleri(id));
         model.addAttribute("toplamlar", oyuncuService.sezonToplamlari(id));
+        var formOzeti = oyuncuService.formOzeti(id);
+        model.addAttribute("formOzeti", formOzeti);
+        model.addAttribute("sparkline", oyuncuService.sparkline(id, formOzeti));
         model.addAttribute("takimlar", takimService.hepsi());
         model.addAttribute("bugun", bugun);
         for (String ad : List.of("kadroForm", "cikisForm", "transferForm")) {

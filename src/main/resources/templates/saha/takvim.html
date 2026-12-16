@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!-- Haftalık saha takvimi (18. adım): gün × saat ızgarası SQL'de generate_series ile kurulur (VenueRepository.haftalikTakvim) -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'sahalar')}">
+<head>
+    <title th:text="|${saha.name} takvimi · Amatör Spor Ligi|">Saha takvimi · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb sl-yol">
+            <li class="breadcrumb-item"><a th:href="@{/sahalar}">Sahalar</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${saha.name}">Saha</li>
+        </ol>
+    </nav>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <div>
+                <h1 class="sl-detay-baslik" th:text="${saha.name}">Saha</h1>
+                <div class="sl-aciklama">
+                    <th:block th:each="spor : ${saha.sporlar}"><span th:replace="~{fragments/bilesenler :: sporRozeti(${spor})}"></span> </th:block>
+                    <span th:if="${saha.campusLocation != null}" th:text="|· ${saha.campusLocation}|">· Konum</span>
+                </div>
+            </div>
+            <form th:action="@{/sahalar/{id}/takvim(id=${saha.id})}" method="get" class="d-flex gap-2 align-items-center">
+                <label for="sahaSec" class="visually-hidden">Saha</label>
+                <select id="sahaSec" class="form-select form-select-sm" onchange="location.href='/sahalar/' + this.value + '/takvim?hafta=' + this.form.hafta.value">
+                    <option th:each="s : ${sahalar}" th:value="${s.id}" th:text="${s.name}" th:selected="${s.id == saha.id}">Saha</option>
+                </select>
+                <input type="hidden" name="hafta" th:value="${pazartesi}">
+            </form>
+        </div>
+        <div class="sl-kart-govde d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="btn-group" role="group" aria-label="Hafta">
+                <a class="btn btn-sm btn-outline-secondary" id="oncekiHafta"
+                   th:href="@{/sahalar/{id}/takvim(id=${saha.id},hafta=${oncekiHafta})}"><i class="bi bi-chevron-left"></i> Önceki</a>
+                <a class="btn btn-sm btn-outline-secondary" th:classappend="${pazartesi == buHafta} ? 'active'"
+                   th:href="@{/sahalar/{id}/takvim(id=${saha.id})}">Bu hafta</a>
+                <a class="btn btn-sm btn-outline-secondary" id="sonrakiHafta"
+                   th:href="@{/sahalar/{id}/takvim(id=${saha.id},hafta=${sonrakiHafta})}">Sonraki <i class="bi bi-chevron-right"></i></a>
+            </div>
+            <strong id="haftaAraligi" th:text="|${#temporals.format(pazartesi, 'dd.MM.yyyy')} – ${#temporals.format(pazar, 'dd.MM.yyyy')}|">07.12.2026 – 13.12.2026</strong>
+            <span class="sl-aciklama" th:text="|${takvim.doluSlot()} dolu / ${takvim.toplamSlot()} slot|">2 dolu / 91 slot</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table sl-tablo sl-takvim mb-0" id="haftalikTakvim">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-takvim-saat">Saat</th>
+                    <th scope="col" th:each="sut : ${takvim.sutunlar}" class="sl-metin" th:classappend="${sut.bugun} ? 'sl-takvim-bugun'">
+                        <a th:href="@{/sahalar/takvim(tarih=${sut.gun})}" class="text-reset text-decoration-none" title="Bu günün bütün sahaları">
+                            <span th:text="${sut.baslik}">Pzt</span>
+                            <span class="fw-normal" th:text="${#temporals.format(sut.gun, 'dd.MM')}">07.12</span>
+                        </a>
+                    </th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="satir : ${takvim.satirlar}">
+                    <th scope="row" class="sl-takvim-saat" th:text="${#temporals.format(satir.saat, 'HH:mm')}">14:00</th>
+                    <td th:each="h : ${satir.hucreler}" th:classappend="${h.bos()} ? 'sl-takvim-bos'"
+                        th:title="${h.bos()} ? 'Boş slot'">
+                        <th:block th:each="m : ${h.maclar}"><a th:replace="~{fragments/bilesenler :: takvimMaci(${m})}"></a></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="sl-kart-alt sl-lejant">
+            <span>Maç başladığı saatin satırında görünür (14:30 → 14:00) · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · iptal edilen maçlar slotu boşaltır</span>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -36,6 +36,8 @@ public class DbErrorTranslator {
     static final String PUAN_ADIMI_MESAJ = "Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7).";
     static final String TAKIM_ADI_MESAJ = "Bu adla bir takım zaten var.";
     static final String OGRENCI_NO_MESAJ = "Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.";
+    static final String SAHA_ADI_MESAJ = "Bu adla bir saha zaten var.";
+    static final String SAHA_KAPASITE_MESAJ = "Kapasite sıfırdan büyük olmalı.";
     static final String FORMA_DOLU_MESAJ = "Bu forma numarası takımda başka bir aktif oyuncuda.";
     static final String AKTIF_KAYIT_MESAJ = "Oyuncu zaten bir takımın aktif kadrosunda.";
     static final String KADRO_TARIH_MESAJ = "Ayrılış tarihi katılış tarihinden önce olamaz.";
@@ -62,7 +64,9 @@ public class DbErrorTranslator {
             Map.entry("ux_team_players_active_jersey", FORMA_DOLU_MESAJ),
             Map.entry("ux_team_players_active_player", AKTIF_KAYIT_MESAJ),
             Map.entry("ck_team_players_period", KADRO_TARIH_MESAJ),
-            Map.entry("ck_team_players_jersey", FORMA_ARALIK_MESAJ));
+            Map.entry("ck_team_players_jersey", FORMA_ARALIK_MESAJ),
+            Map.entry("uq_venues_name", SAHA_ADI_MESAJ),
+            Map.entry("ck_venues_capacity", SAHA_KAPASITE_MESAJ));
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {

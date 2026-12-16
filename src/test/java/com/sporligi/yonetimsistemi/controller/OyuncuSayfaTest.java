@@ -190,6 +190,15 @@ class OyuncuSayfaTest {
     }
 
     @Test
+    @DisplayName("Form grafiği: inline SVG sparkline, nokta ipucu (tarih · rakip · puan), ortalamalar; puansız oyuncuda açıklama")
+    void sparkline() throws Exception {
+        String h = html(get("/oyuncular/1"));
+        assertThat(h).contains("<svg", "sl-sparkline-buyuk", "<title>05.01.2027 · Takim B · 7,5</title>", "<polyline",
+                "7,50", "sezon ortalaması", "son 3 maç", "Trend için en az 4 puanlı maç gerekir");
+        assertThat(html(get("/oyuncular/2"))).contains("Henüz puanı girilmiş maç yok.").doesNotContain("sl-sparkline-buyuk\" viewBox");
+    }
+
+    @Test
     @DisplayName("Olmayan oyuncu 404")
     void bulunamadi() throws Exception {
         mvc.perform(get("/oyuncular/99")).andExpect(status().isNotFound());

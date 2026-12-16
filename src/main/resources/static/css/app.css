@@ -1000,3 +1000,142 @@ body.sl-body {
     gap: 0.25rem 0.75rem;
     align-items: baseline;
 }
+
+/* ---------------------------------------------------------------- Sparkline (inline SVG, 19. adım) */
+.sl-sparkline {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.sl-sparkline-mini {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.sl-spark-cizgi {
+    fill: none;
+    stroke: var(--sl-ana-acik);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.sl-sparkline-buyuk .sl-spark-cizgi {
+    stroke-width: 2;
+}
+
+.sl-spark-nokta {
+    fill: var(--sl-yuzey);
+    stroke: var(--sl-ana-acik);
+    stroke-width: 1.5;
+    cursor: pointer;
+}
+
+.sl-spark-nokta:hover {
+    fill: var(--sl-vurgu);
+    stroke: var(--sl-ana);
+}
+
+.sl-spark-son {
+    fill: var(--sl-vurgu);
+    stroke: var(--sl-ana);
+}
+
+.sl-spark-ortalama {
+    stroke: var(--sl-metin-soluk);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.7;
+}
+
+.sl-spark-transfer line {
+    stroke: var(--sl-tehlike);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.sl-spark-transfer line.sl-spark-hedef {
+    stroke: transparent;
+    stroke-width: 10;
+    stroke-dasharray: none;
+    cursor: help;
+}
+
+/* Form özeti: ortalamalar ve trend oku */
+.sl-trend {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sl-trend-YUKSELIYOR {
+    color: var(--sl-basari);
+}
+
+.sl-trend-DUSUYOR {
+    color: var(--sl-tehlike);
+}
+
+.sl-trend-SABIT,
+.sl-trend-YETERSIZ {
+    color: var(--sl-metin-soluk);
+}
+
+/* ---------------------------------------------------------------- Saha takvimi (18. adım) */
+.sl-takvim th,
+.sl-takvim td {
+    min-width: 7rem;
+    vertical-align: top;
+}
+
+.sl-takvim .sl-takvim-saat {
+    min-width: 4rem;
+    font-weight: 700;
+    color: var(--sl-metin-soluk);
+    white-space: nowrap;
+}
+
+.sl-takvim td.sl-takvim-bos {
+    background: var(--sl-zemin);
+}
+
+.sl-takvim-bugun {
+    box-shadow: inset 0 3px 0 var(--sl-vurgu);
+}
+
+.sl-takvim-mac {
+    display: block;
+    padding: 0.3rem 0.45rem;
+    border-radius: 0.4rem;
+    border-left: 4px solid var(--sl-ana-acik);
+    background: var(--sl-ana-soluk);
+    font-size: 0.8rem;
+    line-height: 1.25;
+    text-decoration: none;
+    color: var(--sl-metin);
+}
+
+.sl-takvim-mac + .sl-takvim-mac {
+    margin-top: 0.25rem;
+}
+
+.sl-takvim-mac:hover {
+    background: var(--sl-vurgu-soluk);
+    color: var(--sl-metin);
+}
+
+.sl-takvim-mac .sl-takvim-turnuva {
+    display: block;
+    font-weight: 700;
+    color: var(--sl-metin-soluk);
+    font-size: 0.72rem;
+}
+
+/* Turnuva renkleri: turnuva id % 6 (aynı turnuva her yerde aynı renkte) */
+.sl-turnuva-renk-0 { border-left-color: #2e86de; }
+.sl-turnuva-renk-1 { border-left-color: #e67e22; }
+.sl-turnuva-renk-2 { border-left-color: #27ae60; }
+.sl-turnuva-renk-3 { border-left-color: #8e44ad; }
+.sl-turnuva-renk-4 { border-left-color: #c0392b; }
+.sl-turnuva-renk-5 { border-left-color: #16a085; }

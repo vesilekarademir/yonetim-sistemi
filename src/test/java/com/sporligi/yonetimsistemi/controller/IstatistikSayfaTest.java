@@ -184,6 +184,27 @@ class IstatistikSayfaTest {
     }
 
     @Test
+    @DisplayName("Bireysel: futbolda 'Gol kralı', basketbolda 'Sayı kralı'; sıra, takım, maç, toplam ve mini sparkline")
+    void bireysel() throws Exception {
+        jdbc.update("INSERT INTO players (first_name, last_name) VALUES ('Ali', 'Uzun'), ('Can', 'Kisa')");
+        jdbc.update("INSERT INTO team_players (team_id, player_id, jersey_number, joined_at) VALUES (1, 1, 5, '2026-12-01'), (2, 2, 6, '2026-12-01')");
+        // Basket maçı 80-75: iki satır tek komutta (SL010 ertelenmiş kontrolü toplamları birlikte görür)
+        jdbc.update("INSERT INTO player_match_stats (match_id, player_id, team_id, goals, assists, rating) VALUES (4, 1, 1, 80, 2, 9), (4, 2, 2, 75, 0, 6)");
+
+        String basket = html(get("/turnuva/{id}/istatistikler", BASKET));
+        assertThat(basket).contains("id=\"bireysel\"", "Sayı kralı", "Asist kralı", "En yüksek ortalama puan")
+                .doesNotContain("Gol kralı");
+        String gol = basket.substring(basket.indexOf("id=\"golKrali\""));
+        gol = gol.substring(0, gol.indexOf("</table>")).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ");
+        assertThat(gol).contains("1 Ali Uzun Takim A 1 80", "2 Can Kisa Takim B 1 75");
+        assertThat(basket).contains("sl-sparkline-mini", "05.01.2027 · Takim B · 9,0");
+        // 3 maç şartı: 1 maçlık oyuncular ortalama puan listesine girmez
+        assertThat(basket).contains("en az 3 puanlı maç");
+
+        assertThat(html(get("/turnuva/{id}/istatistikler", LIG))).contains("Gol kralı", "Henüz veri yok.");
+    }
+
+    @Test
     @DisplayName("Olmayan turnuva 404")
     void olmayanTurnuva() throws Exception {
         mvc.perform(get("/turnuva/{id}/istatistikler", 99)).andExpect(status().isNotFound());

@@ -43,5 +43,59 @@
     <th:block th:text="${bit != null} ? ${#temporals.format(bit, 'dd.MM.yyyy')} : 'belirsiz'">15.01.2027</th:block>
 </span>
 
+<!-- Bireysel sıralama tablosu (17. adım). liste: KralSatiri (sira RANK ile; eşitler aynı sırada), ondalik: ortalama puan mı -->
+<div th:fragment="kralTablosu(baslik, ikon, liste, sparklinelar, ondalik, kimlik)" class="col-xl-4 col-lg-6">
+    <div class="sl-kart h-100" th:id="${kimlik}">
+        <div class="sl-kart-baslik"><h3 class="h6 mb-0"><i class="bi" th:classappend="${ikon}"></i> <span th:text="${baslik}">Gol kralı</span></h3></div>
+        <div class="table-responsive">
+            <table class="table table-hover sl-tablo mb-0">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-sayi">#</th>
+                    <th scope="col" class="sl-metin">Oyuncu</th>
+                    <th scope="col" class="sl-sayi" title="Oynadığı maç">M</th>
+                    <th scope="col" class="sl-sayi" th:text="${ondalik} ? 'Ort.' : 'Top.'">Top.</th>
+                    <th scope="col" class="sl-metin d-none d-sm-table-cell" title="Turnuvadaki maç maç puanları">Form</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(liste)}">
+                    <td colspan="5" class="sl-bos">Henüz veri yok.</td>
+                </tr>
+                <tr th:each="k : ${liste}">
+                    <td class="sl-sayi fw-bold" th:text="${k.sira}">1</td>
+                    <td class="sl-metin">
+                        <a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a>
+                        <div class="sl-alt-metin" th:text="${k.takimlar}"
+                             th:title="${k.takimSayisi > 1} ? 'Turnuva içinde transfer: toplamlar iki takımdaki maçları kapsar'">Takım</div>
+                    </td>
+                    <td class="sl-sayi" th:text="${k.mac}">5</td>
+                    <td class="sl-sayi fw-bold"
+                        th:text="${ondalik} ? ${#numbers.formatDecimal(k.deger, 1, 2, 'COMMA')} : ${#numbers.formatInteger(k.deger, 1)}">7</td>
+                    <td class="sl-metin d-none d-sm-table-cell">
+                        <th:block th:if="${sparklinelar[k.playerId] != null}">
+                            <svg th:replace="~{fragments/sparkline :: sparkline(${sparklinelar[k.playerId]}, 'sl-sparkline-mini')}"></svg>
+                        </th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Takvim hücresindeki maç (18. adım): maç detayına bağlanır; sol kenar rengi turnuvaya göre (id % 6) -->
+<a th:fragment="takvimMaci(m)" class="sl-takvim-mac" th:href="@{/mac/{id}(id=${m.matchId})}"
+   th:classappend="|sl-turnuva-renk-${m.turnuvaId % 6}|"
+   th:title="|${m.turnuva} · ${m.evTakim} – ${m.depTakim}|">
+    <span class="sl-takvim-turnuva">
+        <span th:replace="~{fragments/bilesenler :: sporRozeti(${m.sporTuru})}"></span>
+        <span th:text="${m.turnuva}">Turnuva</span>
+    </span>
+    <strong th:text="${#temporals.format(m.matchTime, 'HH:mm')}">14:00</strong>
+    <span th:text="${m.evSkor != null} ? |${m.evTakim} ${m.evSkor}-${m.depSkor} ${m.depTakim}| : |${m.evTakim} – ${m.depTakim}|">A – B</span>
+    <span th:if="${m.durum == 'TASLAK'}" class="sl-alt-metin">(taslak)</span>
+</a>
+
 </body>
 </html>

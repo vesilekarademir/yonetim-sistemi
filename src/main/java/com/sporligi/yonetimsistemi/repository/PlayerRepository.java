@@ -1,5 +1,7 @@
 package com.sporligi.yonetimsistemi.repository;
 
+import com.sporligi.yonetimsistemi.dto.FormNoktasi;
+import com.sporligi.yonetimsistemi.dto.FormOzeti;
 import com.sporligi.yonetimsistemi.dto.OyuncuListeSatiri;
 import com.sporligi.yonetimsistemi.dto.OyuncuMacIstatistigi;
 import com.sporligi.yonetimsistemi.dto.OyuncuSezonToplami;
@@ -98,4 +100,52 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
              ORDER BY tr.sport_type, GROUPING(tr.id), MIN(m.match_date)
             """, nativeQuery = true)
     List<OyuncuSezonToplami> sezonToplamlari(@Param("oyuncuId") Long oyuncuId);
+
+    /** Oyuncunun bütün puanlı maçları, tarih sırasıyla (oyuncu detayındaki sparkline). */
+    @Query(value = """
+            SELECT s.player_id AS "playerId", m.id AS "matchId", m.match_date AS "matchDate",
+                   CASE WHEN s.team_id = m.home_team_id THEN dep.name ELSE ev.name END AS "rakip",
+                   s.rating AS "puan"
+              FROM player_match_stats s
+              JOIN matches m ON m.id = s.match_id AND m.status = 'OYNANDI'
+              JOIN teams ev  ON ev.id = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+             WHERE s.player_id = :oyuncuId
+               AND s.rating IS NOT NULL
+             ORDER BY m.match_date, m.match_time, m.id
+            """, nativeQuery = true)
+    List<FormNoktasi> formNoktalari(@Param("oyuncuId") Long oyuncuId);
+
+    /**
+     * Form özeti: sezon ortalaması (bütün puanlı maçlar), son 3 maç ortalaması ve trend.
+     * ROW_NUMBER() maçları yeniden eskiye numaralar; son 3 maç AVG(...) FILTER (WHERE rn <= 3) ile alınır.
+     * Trend eşiği ±0,5: fark ≥ 0,5 yükseliyor, ≤ −0,5 düşüyor, arası sabit. 4 maçtan azında son 3 maç
+     * sezonun neredeyse tamamı olduğu için trend gösterilmez (YETERSIZ).
+     */
+    @Query(value = """
+            WITH p AS (
+                SELECT s.rating,
+                       ROW_NUMBER() OVER (ORDER BY m.match_date DESC, m.match_time DESC, m.id DESC) AS rn
+                  FROM player_match_stats s
+                  JOIN matches m ON m.id = s.match_id AND m.status = 'OYNANDI'
+                 WHERE s.player_id = :oyuncuId
+                   AND s.rating IS NOT NULL
+            ),
+            o AS (
+                SELECT COUNT(*)                               AS mac,
+                       AVG(rating)                            AS sezon,
+                       AVG(rating) FILTER (WHERE rn <= 3)     AS son3
+                  FROM p
+            )
+            SELECT mac                      AS "mac",
+                   ROUND(sezon, 2)          AS "sezonOrtalamasi",
+                   ROUND(son3, 2)           AS "son3Ortalamasi",
+                   ROUND(son3 - sezon, 2)   AS "fark",
+                   CASE WHEN mac < 4                  THEN 'YETERSIZ'
+                        WHEN son3 - sezon >= 0.5      THEN 'YUKSELIYOR'
+                        WHEN son3 - sezon <= -0.5     THEN 'DUSUYOR'
+                        ELSE 'SABIT' END    AS "trend"
+              FROM o
+            """, nativeQuery = true)
+    FormOzeti formOzeti(@Param("oyuncuId") Long oyuncuId);
 }

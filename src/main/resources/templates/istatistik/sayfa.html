@@ -198,6 +198,26 @@
         </div>
     </section>
 
+    <!-- ===================================================== Bireysel (17. adım) -->
+    <section class="sl-kart" id="bireysel">
+        <div class="sl-kart-baslik">
+            <div>
+                <h2>Bireysel</h2>
+                <div class="sl-aciklama" th:text="|Turnuvanın ilk 10'u · eşit değerdekiler aynı sırada · ortalama puan için en az ${kralMinMac} puanlı maç|">İlk 10</div>
+            </div>
+        </div>
+        <div class="sl-kart-govde">
+            <div class="row g-3">
+                <div th:replace="~{fragments/bilesenler :: kralTablosu(${futbol} ? 'Gol kralı' : 'Sayı kralı', 'bi-trophy', ${krallar.gol}, ${krallar.sparklinelar}, false, 'golKrali')}"></div>
+                <div th:replace="~{fragments/bilesenler :: kralTablosu('Asist kralı', 'bi-share', ${krallar.asist}, ${krallar.sparklinelar}, false, 'asistKrali')}"></div>
+                <div th:replace="~{fragments/bilesenler :: kralTablosu('En yüksek ortalama puan', 'bi-star', ${krallar.puan}, ${krallar.sparklinelar}, true, 'puanKrali')}"></div>
+            </div>
+        </div>
+        <div class="sl-kart-alt sl-lejant">
+            <span>Transfer olan oyuncu tek satırda toplam olarak görünür; takımları ilk maç sırasıyla "Eski → Yeni" yazar. Form: turnuvadaki maç maç puanlar.</span>
+        </div>
+    </section>
+
     <!-- ===================================================== Karşılaştırma -->
     <section class="sl-kart" id="karsilastirma">
         <div class="sl-kart-baslik">

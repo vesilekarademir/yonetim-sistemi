@@ -479,3 +479,46 @@ Sorun: her takımın tarih sırasındaki sonuç dizisinde (ör. G G B G G G M) a
   - Forma 10 dolu olduğu için reddedildi; 05.12.2026 tarihi o günkü maçın istatistiği yüzünden reddedildi. İki durumda da form değerleri korundu.
   - 10.12.2026'da forma 21 ile Hukuk Kartalları'na transfer edildi.
   - Ege Kaplanları'nda aktif kadro 10'a indi ve oyuncu kadro geçmişinde göründü. Hukuk Kartalları'nda aktif kadro 14'e çıktı. Liste sayıları ve oyuncu sayfası (ortalama puan 6,8) tutarlı.
+
+## Adım 17–19: Bireysel sıralamalar, sahalar ve takvim, sparkline
+
+### Adım 17: Krallar
+- **Tek native sorgu, üç sıralama:** `IstatistikRepository.krallar` üç CTE'den oluşur. `pt` CTE'si oyuncu × takım toplamlarını ve takımdaki ilk maç gününü verir. `o` CTE'si bunları oyuncu başına tek satıra indirir. `siralar` CTE'si gol, asist ve ortalama puan için `UNION ALL` ile üç ayrı `RANK()` üretir. RANK eşitlere aynı sırayı verir (1, 2, 2, 4). "İlk 10" `sira <= 10` demektir; bu yüzden 10. sırada eşitlik varsa liste 10'u aşar.
+- **Transferli oyuncu tek satır:** Takımlar `string_agg(t.name, ' → ' ORDER BY ilk_mac)` ile birleşir ("Mühendislik Yıldızları → Anadolu FK"). Ortalama puan, takım ortalamalarının ortalaması değil, bütün puanların ortalamasıdır (`SUM / NULLIF(COUNT, 0)`). Ortalama puan listesine girmek için en az 3 puanlı maç gerekir. Yalnızca OYNANDI maçlar sayılır.
+- Başlık futbolda "Gol kralı", basketbol ve voleybolda "Sayı kralı". Her satırda takım, maç sayısı ve oyuncunun o turnuvadaki mini sparkline'ı var.
+
+### Adım 18: Sahalar ve müsaitlik takvimi
+- **CRUD:** `/sahalar` sayfasında liste ile ekleme, düzenleme ve silme var; uygun sporlar `venue_sports` kutucuklarıyla seçilir. Bunun için `Venue` entity'sine `@ElementCollection` eklendi; tablo V7'de zaten vardı, migration gerekmedi. Listede sporlar alt sorguda `string_agg` ile birleşir; maçlarla aynı JOIN'de olsaydı satırlar çoğalırdı. Maç sayıları `COUNT FILTER` ile sayılır.
+- **Servis kuralları:**
+  - Ad tekildir; Türkçe büyük-küçük harf farkı gözetilmez.
+  - En az bir spor türü seçilmelidir.
+  - Sahada iptal edilmemiş maçı olan bir spor türü kaldırılamaz. `trg_matches_venue_sport` (SL007) yalnızca maç yazılırken çalışır; `venue_sports` satırını silmek mevcut maçları sessizce kurala aykırı bırakırdı.
+  - Silme yalnızca hiç maçı olmayan sahada yapılabilir; IPTAL maç da FK ile sahaya bağlıdır.
+  - `uq_venues_name` ve `ck_venues_capacity` Türkçe mesaja çevrilir.
+- **Izgara SQL'den gelir:**
+  - Haftalık takvim: `generate_series` ile 7 gün CROSS JOIN saat dilimleri (09–21 ve o hafta bu aralığın dışında maç olan saatler, `UNION`), ardından `LEFT JOIN matches`. Boş slot da bir satır olarak gelir.
+  - Günlük doluluk: sahalar CROSS JOIN saat dilimleri.
+  - Maç, başladığı saatin dilimine düşer (`make_time(EXTRACT(hour …))`); iptal edilen maç slotu boşaltır. Java yalnızca düz satırları hücrelere dizer (`SahaService.diz`).
+- Dolu hücre maç detayına bağlanır; spor rozeti ve turnuvaya göre sol kenar rengi taşır (`sl-turnuva-renk-{id % 6}`). Haftalar arasında ileri/geri gidilir, gün başlığı o günün doluluk tablosunu açar.
+
+### Adım 19: Sparkline (ekstra)
+- **Nasıl üretiliyor:**
+  1. SQL (`PlayerRepository.formNoktalari`) oyuncunun puanlı maçlarını tarih sırasıyla verir; rakip, oyuncunun takımına göre `CASE` ile seçilir.
+  2. `dto/Sparkline` saf Java'da yalnızca geometri hesaplar. x: maçlar eşit aralıklı. y: sabit 1–10 ölçeği; otomatik ölçek olmadığı için oyuncular karşılaştırılabilir.
+  3. `fragments/sparkline.html` Thymeleaf ile inline `<svg>` üretir: `<polyline>` çizgi, her maç için `<circle>`, içinde `<title>` (tarih · rakip · puan; fare üzerine gelince tarayıcı ipucu). JavaScript ve kütüphane yok.
+- **Transfer çizgisi:** Transfer gününden önceki son maç ile o gün veya sonraki ilk maçın tam ortasına kırmızı, kesikli, dikey bir çizgi çizilir. Transfer ilk maçtan önce ya da son maçtan sonraysa çizgi çizilmez. Sezon ortalaması noktalı yatay çizgidir.
+- **Form özeti SQL'de (`formOzeti`):** `ROW_NUMBER()` maçları yeniden eskiye numaralar. Son 3 maç `AVG(rating) FILTER (WHERE rn <= 3)` ile alınır. Trend, son 3 maç ortalaması ile sezon ortalaması arasındaki farka göre belirlenir: fark ≥ 0,5 ise yükseliyor, ≤ −0,5 ise düşüyor, arasıysa sabit. 4 maçtan azında son 3 maç neredeyse bütün sezon olduğu için trend gösterilmez.
+- Krallar tablosundaki mini sparkline'lar turnuvanın bütün noktalarını tek sorguyla alır (`turnuvaFormNoktalari`); Java noktaları yalnızca oyuncuya göre gruplar.
+
+### Test sonuçları
+- **JUnit:** 415/415 geçti. Yeni testler (35):
+  - `BireyselIstatistikTest` 11: RANK eşitliği, transferli oyuncu, 3 maç şartı, OYNANDI/turnuva kapsamı, 10. sırada eşitlik, trend eşiği tam 0,5, yetersiz veri.
+  - `SparklineTest` 6: koordinatlar, etiket, tek nokta, transfer konumu, aralık dışı transfer.
+  - `SahaServiceTest` 10, `SahaSayfaTest` 6.
+  - `IstatistikSayfaTest` +1, `OyuncuSayfaTest` +1.
+  - `TasarimTest` artık hiç "yakında" menüsü beklemiyor.
+- **Bağlantı havuzu:** Sabit saatli her test sınıfı ayrı bir Spring context'i ve havuzu açtığı için PostgreSQL'in "too many clients" sınırı aşıldı. Test profilinde Hikari havuzu 4 bağlantıya indirildi. psql testleri çalıştırılmadı (migration yok).
+- **Tarayıcı (dev seed, 8083):**
+  - Futbol gol krallığında Tolga Şahin 4 golle birinci; ardından üç oyuncu 3 golle 2. sırada, sonraki sıra 5.
+  - Oyuncu 33: sezon 7,00, son 3 maç 8,00, yükseliyor. Oyuncu 58: 6,80 → 5,67, düşüyor. Oyuncu 72'nin grafiğinde transfer çizgisi 07.11 ile 11.11 maçlarının arasında.
+  - Merkez Kampüs Stadı'nın 30.11–06.12 haftasında 05.12 Cumartesi 14:00 ve 16:00 slotları dolu. Aynı günün doluluk tablosunda 4 dolu slot var (39 slot).

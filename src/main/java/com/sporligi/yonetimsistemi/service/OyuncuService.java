@@ -1,6 +1,8 @@
 package com.sporligi.yonetimsistemi.service;
 
+import com.sporligi.yonetimsistemi.dto.FormOzeti;
 import com.sporligi.yonetimsistemi.dto.KadroKaydi;
+import com.sporligi.yonetimsistemi.dto.Sparkline;
 import com.sporligi.yonetimsistemi.dto.OyuncuForm;
 import com.sporligi.yonetimsistemi.dto.OyuncuListeSatiri;
 import com.sporligi.yonetimsistemi.dto.OyuncuMacIstatistigi;
@@ -22,6 +24,9 @@ import java.util.Optional;
 @Service
 @Transactional
 public class OyuncuService {
+
+    /** Büyük sparkline boyutları (piksel). */
+    static final int BUYUK_G = 560, BUYUK_Y = 120, BUYUK_BOSLUK = 8;
 
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
@@ -61,6 +66,25 @@ public class OyuncuService {
     @Transactional(readOnly = true)
     public List<OyuncuSezonToplami> sezonToplamlari(Long id) {
         return playerRepository.sezonToplamlari(id);
+    }
+
+    /** Form özeti (ortalamalar ve trend SQL'de). */
+    @Transactional(readOnly = true)
+    public FormOzeti formOzeti(Long id) {
+        return playerRepository.formOzeti(id);
+    }
+
+    /**
+     * Oyuncu detayındaki büyük sparkline: maç maç puanlar, transfer günleri (ilk takımdan sonraki katılışlar)
+     * ve sezon ortalaması çizgisi. Puanlı maç yoksa null.
+     */
+    @Transactional(readOnly = true)
+    public Sparkline sparkline(Long id, FormOzeti ozet) {
+        List<KadroKaydi> gecmis = teamPlayerRepository.oyuncuGecmisi(id);
+        List<Sparkline.Transfer> transferler = gecmis.stream().skip(1)
+                .map(k -> new Sparkline.Transfer(k.getJoinedAt(), k.getTakim())).toList();
+        return Sparkline.olustur(playerRepository.formNoktalari(id), transferler,
+                ozet == null ? null : ozet.getSezonOrtalamasi(), BUYUK_G, BUYUK_Y, BUYUK_BOSLUK);
     }
 
     // ------------------------------------------------------------------ yazma

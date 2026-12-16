@@ -1,5 +1,7 @@
 package com.sporligi.yonetimsistemi.repository;
 
+import com.sporligi.yonetimsistemi.dto.FormNoktasi;
+import com.sporligi.yonetimsistemi.dto.KralSatiri;
 import com.sporligi.yonetimsistemi.dto.KarsilasmaMaci;
 import com.sporligi.yonetimsistemi.dto.KarsilasmaOzeti;
 import com.sporligi.yonetimsistemi.dto.OneCikanMac;
@@ -242,4 +244,78 @@ public interface IstatistikRepository extends Repository<Tournament, Long> {
             """)
     KarsilasmaOzeti karsilasmaOzeti(@Param("turnuvaId") Long turnuvaId,
                                     @Param("takim1") Long takim1, @Param("takim2") Long takim2);
+
+    /**
+     * Bireysel sıralamalar (krallar): gol/sayı, asist ve ortalama puan (en az :minMac puanlı maç).
+     *   pt : oyuncu × takım toplamları (transfer olan oyuncunun iki satırı olur) ve takımdaki ilk maç günü.
+     *   o  : oyuncu başına tek satır; takımlar string_agg ile ilk maç sırasıyla birleşir ("Eski → Yeni").
+     *        Ortalama puan, takım ortalamalarının ortalaması değil, tüm puanların ortalamasıdır (SUM / COUNT).
+     *   Her tür ayrı RANK() ile sıralanır; eşitler aynı sırayı alır. "İlk 10" sira <= 10 demektir,
+     *   bu yüzden 10. sırada eşitlik varsa liste 10'dan uzun olabilir.
+     * Yalnızca OYNANDI maçlar sayılır.
+     */
+    @Query(value = """
+            WITH pt AS (
+                SELECT s.player_id, s.team_id,
+                       MIN(m.match_date)  AS ilk_mac,
+                       COUNT(*)           AS mac,
+                       SUM(s.goals)       AS gol,
+                       SUM(s.assists)     AS asist,
+                       SUM(s.rating)      AS puan_toplam,
+                       COUNT(s.rating)    AS puanli_mac
+                  FROM player_match_stats s
+                  JOIN matches m ON m.id = s.match_id AND m.status = 'OYNANDI'
+                 WHERE m.tournament_id = :turnuvaId
+                 GROUP BY s.player_id, s.team_id
+            ),
+            o AS (
+                SELECT pt.player_id,
+                       string_agg(t.name, ' → ' ORDER BY pt.ilk_mac) AS takimlar,
+                       COUNT(*)              AS takim_sayisi,
+                       SUM(pt.mac)           AS mac,
+                       SUM(pt.gol)           AS gol,
+                       SUM(pt.asist)         AS asist,
+                       SUM(pt.puanli_mac)    AS puanli_mac,
+                       ROUND(SUM(pt.puan_toplam) / NULLIF(SUM(pt.puanli_mac), 0), 2) AS ortalama
+                  FROM pt
+                  JOIN teams t ON t.id = pt.team_id
+                 GROUP BY pt.player_id
+            ),
+            siralar AS (
+                SELECT 'GOL' AS tur, RANK() OVER (ORDER BY o.gol DESC) AS sira, o.player_id, o.takimlar,
+                       o.takim_sayisi, o.mac, CAST(o.gol AS numeric) AS deger
+                  FROM o WHERE o.gol > 0
+                UNION ALL
+                SELECT 'ASIST', RANK() OVER (ORDER BY o.asist DESC), o.player_id, o.takimlar,
+                       o.takim_sayisi, o.mac, CAST(o.asist AS numeric)
+                  FROM o WHERE o.asist > 0
+                UNION ALL
+                SELECT 'PUAN', RANK() OVER (ORDER BY o.ortalama DESC), o.player_id, o.takimlar,
+                       o.takim_sayisi, o.mac, o.ortalama
+                  FROM o WHERE o.puanli_mac >= :minMac
+            )
+            SELECT s.tur AS "tur", s.sira AS "sira", s.player_id AS "playerId",
+                   p.first_name || ' ' || p.last_name AS "oyuncu",
+                   s.takimlar AS "takimlar", s.takim_sayisi AS "takimSayisi", s.mac AS "mac", s.deger AS "deger"
+              FROM siralar s
+              JOIN players p ON p.id = s.player_id
+             WHERE s.sira <= 10
+             ORDER BY s.tur, s.sira, p.last_name COLLATE "tr-TR-x-icu", p.first_name COLLATE "tr-TR-x-icu"
+            """, nativeQuery = true)
+    List<KralSatiri> krallar(@Param("turnuvaId") Long turnuvaId, @Param("minMac") int minMac);
+
+    /** Turnuvadaki bütün puanlı istatistikler, oyuncu ve maç tarihi sırasıyla (krallar tablosundaki mini sparkline'lar). */
+    @Query(value = """
+            SELECT s.player_id AS "playerId", m.id AS "matchId", m.match_date AS "matchDate",
+                   CASE WHEN s.team_id = m.home_team_id THEN dep.name ELSE ev.name END AS "rakip",
+                   s.rating AS "puan"
+              FROM player_match_stats s
+              JOIN matches m ON m.id = s.match_id AND m.status = 'OYNANDI'
+              JOIN teams ev  ON ev.id = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+             WHERE m.tournament_id = :turnuvaId
+               AND s.rating IS NOT NULL
+             ORDER BY s.player_id, m.match_date, m.match_time, m.id
+            """, nativeQuery = true)
+    List<FormNoktasi> turnuvaFormNoktalari(@Param("turnuvaId") Long turnuvaId);
 }

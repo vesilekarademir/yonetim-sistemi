@@ -77,6 +77,8 @@ public class IstatistikController {
         model.addAttribute("formlar", formlar);
 
         model.addAttribute("ozet", istatistikService.turnuvaOzeti(id));
+        model.addAttribute("krallar", istatistikService.krallar(id));
+        model.addAttribute("kralMinMac", IstatistikService.KRAL_MIN_MAC);
         List<OneCikanMac> oneCikan = istatistikService.oneCikanMaclar(id);
         model.addAttribute("enFarkli", oneCikan.stream().filter(m -> "FARK".equals(m.getTur())).toList());
         model.addAttribute("enGollu", oneCikan.stream().filter(m -> "GOL".equals(m.getTur())).toList());
