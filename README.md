@@ -1,12 +1,19 @@
 # Amatör Spor Ligi Yönetim Sistemi
 
+**Proje adı:** Amatör Spor Ligi Yönetim Sistemi · **Ders:** Web Veritabanı Uygulamaları
+
+| Grup üyesi | Öğrenci no |
+|---|---|
+| Vesile Karademir | 230304034 |
+| Fatma Nisanur Harman | 230304014 |
+
 Üniversite içi futbol, basketbol ve voleybol turnuvalarını yöneten bir web uygulaması. "Web Veritabanı Uygulamaları" dersi projesidir.
 
 - Takımlar turnuvalara başvurur ve onaylanır. Fikstür otomatik üretilir, maçlara saha ve tarih atanır.
 - Maç sonuçları ve oyuncu istatistikleri girilir. Puan durumu ve bütün istatistikler PostgreSQL'de JOIN ve aggregate sorgularla hesaplanır.
 - En önemli iş kuralları (ör. "bir takım aynı turnuvada aynı gün iki maç oynayamaz") veritabanında trigger ve kısıtlarla da güvence altındadır.
 
-Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı rapor: [docs/rapor.md](docs/rapor.md). Sunum hazırlığı: [docs/sunum-hazirlik.md](docs/sunum-hazirlik.md).
+Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı rapor: [docs/rapor.md](docs/rapor.md). Kısa rapor (tablolar, güvenlik önlemleri, API): [docs/guvenlik-raporu.md](docs/guvenlik-raporu.md). Sunum hazırlığı: [docs/sunum-hazirlik.md](docs/sunum-hazirlik.md).
 
 **Teknolojiler:** Java 17, Spring Boot 4 (Web MVC, Data JPA, Security, Thymeleaf), PostgreSQL 17, Flyway, Bootstrap 5.
 
@@ -134,6 +141,15 @@ src/main/resources/
   static/css/   app.css
 docs/           proje tanımı, rapor, sunum hazırlığı, ekran görüntüleri
 ```
+
+## Bilinen eksikler ve sınırlamalar
+
+- **REST API yok.** Uygulama sunucuda HTML üreten bir Spring MVC + Thymeleaf uygulamasıdır; JSON döndüren endpoint bulunmaz.
+- **Kendi kalesine gol** kaydedilemez: futbolda oyuncuların gol toplamı takım skoruna eşit olmak zorundadır (SL010).
+- Bazı kurallar yalnızca **serviste** denetlenir, veritabanında değil: takımın turnuvada onaylı olması, maç tarihinin turnuva aralığında olması ve bitmiş turnuvaya başvuru yasağı (bugünün tarihine bağlı).
+- **dev profili:** örnek veri dosyası (`R__ornek_veri.sql`) her değiştiğinde dev veritabanı sıfırlanır; arayüzden girilen veriler silinir (`users` hariç).
+- PostgreSQL **ICU desteğiyle** kurulmuş olmalıdır (Türkçe sıralama için `tr-TR-x-icu`).
+- Yazı tipleri (Google Fonts) ve Bootstrap CDN'den yüklenir; internet yoksa sayfa sistem yazı tipleriyle görünür.
 
 ## Görsel kaynakları
 
