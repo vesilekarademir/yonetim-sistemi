@@ -136,6 +136,48 @@ class MacSayfaTest {
         return istek;
     }
 
+    /** Sonuç POST'u, asistle. oyuncular: "id:gol:asist:puan". */
+    private MockHttpServletRequestBuilder sonucAsistli(long mac, String ev, String dep, String... oyuncular) {
+        MockHttpServletRequestBuilder istek = post("/mac/{id}/sonuc", mac).param("ev", ev).param("dep", dep);
+        for (String o : oyuncular) {
+            String[] p = o.split(":", -1);
+            istek.param("oynadi", p[0]).param("gol_" + p[0], p[1]).param("asist_" + p[0], p[2]).param("puan_" + p[0], p[3]);
+        }
+        return istek;
+    }
+
+    private String macinOyuncusu(long mac) throws Exception {
+        String detay = html(get("/mac/{id}", mac));
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("Maçın oyuncusu:</strong>\\s*<span>([^<]*)</span>").matcher(detay);
+        assertThat(m.find()).as("detayda maçın oyuncusu").isTrue();
+        return m.group(1);
+    }
+
+    @Test
+    @DisplayName("Maçın oyuncusu: puan eşitliğini daha çok gol bozar")
+    void macinOyuncusuGol() throws Exception {
+        mvc.perform(sonucAsistli(BUGUNKU, "2", "1", "1:2:0:7.5", "2:0:0:7.5", "3:1:0:7"))
+                .andExpect(redirectedUrl("/mac/" + BUGUNKU));
+        assertThat(macinOyuncusu(BUGUNKU)).isEqualTo("Ali Yilmaz (Takim A)");
+    }
+
+    @Test
+    @DisplayName("Maçın oyuncusu: puan ve gol eşitse daha çok asist bozar")
+    void macinOyuncusuAsist() throws Exception {
+        mvc.perform(sonucAsistli(BUGUNKU, "2", "1", "1:1:0:7.5", "2:1:1:7.5", "3:1:0:6"))
+                .andExpect(redirectedUrl("/mac/" + BUGUNKU));
+        assertThat(macinOyuncusu(BUGUNKU)).isEqualTo("Can Demir (Takim A)");
+    }
+
+    @Test
+    @DisplayName("Maçın oyuncusu: puan, gol ve asistte tam eşitlikte hepsi listelenir")
+    void macinOyuncusuTamEsitlik() throws Exception {
+        mvc.perform(sonucAsistli(BUGUNKU, "2", "1", "1:1:1:7.5", "2:1:1:7.5", "3:1:1:7.5"))
+                .andExpect(redirectedUrl("/mac/" + BUGUNKU));
+        assertThat(macinOyuncusu(BUGUNKU)).isEqualTo("Can Demir (Takim A), Bora Kaya (Takim B), Ali Yilmaz (Takim A)");
+    }
+
     @Test
     @DisplayName("Form iki takımın maç günündeki kadrosunu listeler (sonradan katılan oyuncu yok); birim 'Gol'")
     void formKadro() throws Exception {

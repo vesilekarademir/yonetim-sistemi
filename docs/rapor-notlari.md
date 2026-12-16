@@ -380,3 +380,80 @@ Skor ve oyuncu istatistikleri aynı formda, tek transaction'da kaydedilir.
 - JUnit: 306/306 geçti. `MatchResultServiceTest` 31: toplam kuralı ve takım bazlı fark mesajı, zorunlu istatistik, puan (eksik, aralık dışı, 0,5 adım dışı), kadro dışı oyuncu, transfer edilen oyuncunun maç tarihine göre takımı, voleybol muafiyeti, düzeltmede satırların yenilenmesi, değişiklik yapılmadan düzeltme, eşzamanlı giriş ve düzeltme. `MacSayfaTest` 12: form kadrosu (tarihten sonra katılan oyuncu görünmez), giriş, toplam hatası, puan hataları, hata sonrası değer koruma, voleybol, düzeltme. `TriggerHataCevirisiTest` 15 (+3): commit'te SL010, tutarsız ara adımın serbest olduğu ama sonraki tutarsız UPDATE'in reddedildiği senaryo, puan adımı.
 - psql: 89/89 (80 eski + 9 yeni: 0,5 adım CHECK'i, SL010 INSERT/UPDATE/DELETE ve skor değişikliği, ertelenmiş ara adım, voleybol muafiyeti, tüm istatistiklerin silinmesi). Senaryo 73 farklı bir maça taşındı; SL010'a takılmaması için.
 - Tarayıcı (dev seed, 8082): V9 ve yeniden yüklenen seed sorunsuz uygulandı (408 puan, hepsi 0,5 adımlı). Maç 17'nin (Anadolu FK 2-0 Toros Gençlik) detayında golcüler, asistler ve 7,5 puanla eşit üç "maçın oyuncusu" göründü. Düzeltme formu değişiklik yapılmadan kaydedildi; 18 istatistik satırının md5 özeti önce ve sonra aynıydı. Yalnızca skor 0-2 yapılınca SL010 mesajı çıktı ve değerler korundu. Goller de değiştirilince kayıt geçti: Anadolu FK 13 → 10, Toros Gençlik 4 → 7 puan. Ardından skor ve goller geri alındı; md5 yine aynı.
+
+## Adım 13: G/B/M istatistikleri (V10: v_takim_mac_sonuclari VIEW'u)
+Ekran: `/istatistikler` (varsayılan turnuvaya yönlendirir) ve `/turnuva/{id}/istatistikler`. Sayfada turnuva özeti, takım tablosu, form ve seriler, iki takım karşılaştırması var. Bütün sayılar `IstatistikRepository`'deki native SQL'den gelir. Java yalnızca form ve seri satırlarını takım id'sine göre yan yana koyar ve seri uzunluğunu metne çevirir; toplama yapmaz.
+
+**VIEW kararı:**
+- Puan tablosundaki `sonuc` CTE'si (Adım 7, satır 1–4) her maçı ev ve deplasman gözünden iki satıra çeviriyordu. İstatistik sorguları da aynı satırlara ihtiyaç duyuyor. Bu dönüşüm her sorguda kopyalansaydı bir kural değiştiğinde (ör. hangi maçlar sayılır) sorgular birbirinden ayrışabilirdi. V10 bu satırları bir kez `v_takim_mac_sonuclari` adıyla tanımlar.
+- **Kolonlar:**
+  - `tournament_id`: her sorgu turnuvaya göre süzer.
+  - `match_id`: maç bağlantıları, ve sıralamada son ölçüt.
+  - `match_date`, `match_time`: form ve seri sırası (tarih → saat → id).
+  - `round_no`: yalnızca gösterim için. Ertelenen maç turu tarihten koparabildiği için sıralamada kullanılmaz.
+  - `team_id`, `rakip_id`.
+  - `ev_sahibi`: iç saha/deplasman ayrımı. `WHERE ev_sahibi` her maçı bir kez sayar.
+  - `atilan`, `yenilen`.
+  - `sonuc` ('G'/'B'/'M'): CASE'i tek yere toplar. Form ve gaps-and-islands bu kolonla çalışır.
+  - Takım adı ve spor türü bilinçli olarak yok. İhtiyaç duyan sorgu JOIN ile alır; VIEW dar kalır ve `tournaments` bilgisi kopyalanmaz.
+- **Filtre VIEW'da:** `status = 'OYNANDI'` ve `match_results` ile INNER JOIN. IPTAL, PLANLANDI ve TASLAK maçlar hiçbir istatistiğe giremez; bu koşulun bir sorguda unutulma riski kalmaz. VIEW veri saklamaz (materialized değildir); her sorguda tablolardan yeniden hesaplanır, bu yüzden bayatlamaz.
+- **Puan tablosu da VIEW'u kullanıyor.** Turnuva koşulu `LEFT JOIN … ON s.tournament_id = tt.tournament_id` içinde. WHERE'e yazılsaydı maçı olmayan takımın NULL satırı elenirdi. PostgreSQL bu koşulu VIEW'un içindeki UNION ALL'ın iki koluna da indirir; plan eski CTE'li sorguyla aynı kalır. `PuanDurumuTest` (9) ve `StandingControllerTest` (4) hiç değiştirilmeden geçti.
+
+**Sorgular:**
+- **Takım tablosu:**
+  - İç saha ve deplasman sayıları `COUNT(s.match_id) FILTER (WHERE s.ev_sahibi AND s.sonuc = 'G')` biçiminde hesaplanır. `FILTER`, `SUM(CASE …)` kalıbının PostgreSQL'deki okunaklı karşılığıdır.
+  - Yüzde ve ortalamalar `ROUND(… / NULLIF(COUNT(s.match_id), 0), n)` ile hesaplanır. `NULLIF` sıfıra bölmeyi önler; maçı olmayan takımda sonuç NULL olur, ekranda "—" görünür.
+  - Yüzde ve ortalamalar genel hesaplanır (onaylı plan).
+- **Form:** `ROW_NUMBER() OVER (PARTITION BY team_id ORDER BY match_date DESC, match_time DESC, match_id DESC)` her takımın en yeni maçına 1 verir. `yenilik <= 5` koşulu LEFT JOIN'in ON'unda durur; maçı olmayan takım yine gelir. `string_agg(sonuc, '' ORDER BY yenilik DESC)` harfleri eskiden yeniye dizer, böylece en yeni harf sağda olur.
+- **Turnuva özeti:** VIEW'dan `WHERE ev_sahibi` ile her maç bir kez sayılır. En farklı galibiyet ve en gollü maç `RANK() OVER (ORDER BY …)` ile seçilir. RANK eşit değerlere aynı sırayı verir; eşitlikte bütün maçlar listelenir. Beraberlik "galibiyet" sayılmaz, golsüz maç da "en gollü" sayılmaz.
+- **Karşılaştırma:** VIEW'da 1. takımın satırları (`team_id = takım1 AND rakip_id = takım2`) alınır; sonuç doğrudan 1. takımın gözündendir. Maçlar seçili turnuvanın spor türündeki tüm turnuvalardan gelir (`JOIN tournaments secil ON secil.sport_type = tr.sport_type`). Basketbol skoru futbol golüyle karışmaz. Aynı takım ya da turnuvada onaylı olmayan takım seçilirse servis Türkçe hata verir.
+- **Maçın oyuncusu (12b düzeltmesi):** `RANK() OVER (ORDER BY rating DESC, goals DESC, assists DESC) = 1`. Eşitliği önce gol, sonra asist bozar. Üçünde de eşit olanlar birlikte listelenir.
+
+### Seri sorgusu (gaps-and-islands) satır satır
+Sorun: her takımın tarih sırasındaki sonuç dizisinde (ör. G G B G G G M) ardışık aynı sonuçların oluşturduğu "adaları" bulmak. Ada uzunlukları en uzun galibiyet serisini ve şu anki seriyi verir.
+
+**1. `sirali` CTE'si, `rn_tumu`:** `ROW_NUMBER() OVER (PARTITION BY team_id ORDER BY match_date, match_time, match_id)` takımın maçlarını 1, 2, 3… diye numaralar. `PARTITION BY` numaralamayı her takım için yeniden başlatır. Pencere fonksiyonu satırları GROUP BY gibi birleştirmez; her satıra bir değer ekler.
+
+**2. `rn_sonuc`:** Aynı numaralama, bu kez `PARTITION BY team_id, sonuc` ile. Yani yalnızca aynı sonuçlu maçlar arasında sayar: takımın 1., 2., 3. galibiyeti gibi.
+
+**3. Fark = ada kimliği.** Ardışık aynı-sonuçlu maçlarda iki numara birlikte birer artar, bu yüzden farkları sabit kalır. Araya başka bir sonuç girince `rn_tumu` artar ama `rn_sonuc` artmaz, fark değişir. Örnek, G G B G G G M dizisi:
+
+| maç | sonuç | rn_tumu | rn_sonuc | fark |
+|---|---|---|---|---|
+| 1 | G | 1 | 1 | 0 |
+| 2 | G | 2 | 2 | 0 |
+| 3 | B | 3 | 1 | 2 |
+| 4 | G | 4 | 3 | 1 |
+| 5 | G | 5 | 4 | 1 |
+| 6 | G | 6 | 5 | 1 |
+| 7 | M | 7 | 1 | 6 |
+
+`(G, 0)` 2 maçlık, `(G, 1)` 3 maçlık bir adadır. Fark tek başına benzersiz değildir (başka bir sonucun adası da aynı farkı alabilir), bu yüzden gruplama `(team_id, sonuc, fark)` üzerinden yapılır.
+
+**4. `sonuc_adalari`:** `GROUP BY team_id, sonuc, rn_tumu - rn_sonuc` her adayı tek satıra indirir. `COUNT(*)` adanın uzunluğunu, `MAX(rn_tumu)` adanın bittiği maçı verir.
+
+**5. `yenilmez_adalari` ve `kazanamama_adalari`:** Aynı yöntem, sonuç yerine ikili bir grupla. Grup `(sonuc <> 'M')` ise yenilmeyen / yenilen, `(sonuc <> 'G')` ise kazanamayan / kazanan maçlardır. Ayrı numaralar (`rn_yenilmez`, `rn_kazanamama`) bu gruplara göre verilir. `BOOL_AND(sonuc <> 'M')` adanın hangi türden olduğunu söyler (grup içinde değer zaten sabittir).
+
+**6. `son_mac`:** Takımın en büyük `rn_tumu` değeri. Bu hem son maçın numarası hem de maç sayısıdır.
+
+**7. `en_uzun`:** `WHERE sonuc = 'G'` olan adalarda `MAX(uzunluk)`, yani en uzun galibiyet serisi. Seri dizinin başında, ortasında ya da sonunda olabilir; hepsi aynı yolla bulunur.
+
+**8. Ana sorgu:** Onaylı takımlardan başlar (`tournament_teams`), CTE'lere LEFT JOIN yapar. Şu anki seri, bitişi son maça eşit olan adadır (`sa.bitis = sm.bitis`); yenilmezlik ve galibiyetsizlik için de aynı koşul geçerlidir. Maçı olmayan takımda `son_mac` satırı yoktur. Böyle takım NULL değerlerle gelir; `COALESCE` maç sayısını ve en uzun seriyi 0 yapar.
+
+**9. Metin:** Java (`TakimSeriSatiri.getSuankiSeriMetni`) yalnızca uzunlukları cümleye çevirir: "3 maçtır kazanıyor". Yenilmezlik veya galibiyetsizlik serisi aynı-sonuç serisinden uzunsa ek yapılır: "Son maç berabere · 4 maçtır yenilmiyor". İkisi birden uzun olamaz, çünkü bir beraberlik serisinden önceki maç ya G ya M'dir.
+
+**Test sonuçları:**
+- JUnit: 331/331 geçti.
+  - `IstatistikServiceTest` 13: elle hesaplanmış 7 maçlık lig ile iç saha/deplasman ve oranlar, onaylı ama maçsız takım, son 5 form (7 maçta ilk ikisi dışarıda).
+  - Seri sınırları: maç yok, tek maç, seri başta, sonda, ortada, hepsi galibiyet.
+  - Turnuva özeti, maçsız turnuva, eşitlikli en farklı/en gollü maç, hepsi berabere biten turnuva.
+  - Karşılaştırma: turnuvalar arası, ters bakış, başka spor karışmaz, hiç karşılaşmamış iki takım, hatalar.
+  - PLANLANDI ve IPTAL maça sonuç satırı yazılsa bile sayılmaz; başka turnuvadaki maç sızmaz.
+  - `IstatistikSayfaTest` 9 (MockMvc), `MacSayfaTest` +3 (maçın oyuncusu: gol, asist, tam eşitlik). `TasarimTest` artık 3 pasif menü bekliyor.
+- `PuanDurumuTest` (9) ve `StandingControllerTest` (4) VIEW'a geçişten sonra değiştirilmeden geçti.
+- psql: 95/95 (89 eski + VIEW 6 senaryo): her maç iki satır, PLANLANDI/IPTAL yok, ev/deplasman değerleri ters, skor güncellenince VIEW'un hemen değişmesi, IPTAL edilen maçın düşmesi.
+- Tarayıcı (dev seed, 8082; V10 sorunsuz uygulandı, seed değişmediği için dev DB sıfırlanmadı):
+  - Futbol: 20 maç, 56 gol, 2,80 gol/maç, 6 beraberlik (%30,0). Anadolu FK 4G 1B ile puan tablosundaki 13 puanla tutarlı; "Son maçı kazandı · 5 maçtır yenilmiyor".
+  - Basketbol: beraberlik sütunu yok, birim "Sayı". Tıp Aslanları – Boğaziçi Spor karşılaştırması 1 maç, 69-77, M.
+  - Mobilde tablolar yatay kayıyor.
+  - Maç 17'deki üçlü 7,5 eşitliği asistle bozuldu: tek "maçın oyuncusu" kaldı (psql'deki sırayla aynı).

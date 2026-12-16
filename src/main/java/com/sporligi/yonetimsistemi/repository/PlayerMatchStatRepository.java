@@ -62,16 +62,25 @@ public interface PlayerMatchStatRepository extends JpaRepository<PlayerMatchStat
             """, nativeQuery = true)
     List<MacTakimOzeti> takimOzetleri(@Param("macId") Long macId);
 
-    /** En yüksek puanlı oyuncu(lar); istatistik yoksa adlar ve puan null. */
+    /**
+     * Maçın oyuncusu: en yüksek puan; eşitlikte daha çok gol, sonra daha çok asist.
+     * Üçünde de eşit olanların hepsi listelenir (RANK aynı sırayı verir). İstatistik yoksa adlar ve puan null.
+     */
     @Query(value = """
+            WITH sirali AS (
+                SELECT s.player_id, s.team_id, s.rating,
+                       RANK() OVER (ORDER BY s.rating DESC, s.goals DESC, s.assists DESC) AS sira
+                  FROM player_match_stats s
+                 WHERE s.match_id = :macId
+                   AND s.rating IS NOT NULL
+            )
             SELECT string_agg(p.first_name || ' ' || p.last_name || ' (' || t.name || ')', ', '
                               ORDER BY p.last_name, p.first_name) AS adlar,
                    max(s.rating) AS puan
-              FROM player_match_stats s
+              FROM sirali s
               JOIN players p ON p.id = s.player_id
               JOIN teams t   ON t.id = s.team_id
-             WHERE s.match_id = :macId
-               AND s.rating = (SELECT max(x.rating) FROM player_match_stats x WHERE x.match_id = :macId)
+             WHERE s.sira = 1
             """, nativeQuery = true)
     Optional<MacinOyuncusu> macinOyuncusu(@Param("macId") Long macId);
 

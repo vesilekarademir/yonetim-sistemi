@@ -946,3 +946,57 @@ body.sl-body {
 .sl-istatistik-tablo input[type=number] {
     width: 5rem;
 }
+
+/* ------------------------------------------------------------------ istatistikler (13. adım) */
+
+/* Form rozeti: G / B / M (son 5 maç, karşılaştırma sonucu) */
+.sl-form-dizisi {
+    display: inline-flex;
+    gap: 0.2rem;
+}
+
+.sl-form-rozet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+.sl-form-G {
+    background: var(--sl-basari);
+}
+
+.sl-form-B {
+    background: #8a93a6;
+}
+
+.sl-form-M {
+    background: var(--sl-tehlike);
+}
+
+/* Tablo başlığında kolon grubu (İç saha / Deplasman / Genel) ve grup ayırıcı çizgi */
+.sl-tablo thead tr.sl-kolon-gruplari th {
+    text-align: center;
+    background: var(--sl-ana-acik);
+}
+
+.sl-tablo .sl-grup-basi {
+    border-left: 2px solid var(--sl-cizgi);
+}
+
+.sl-tablo thead .sl-grup-basi {
+    border-left-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Öne çıkan maç satırı (turnuva özeti) */
+.sl-one-cikan {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    align-items: baseline;
+}

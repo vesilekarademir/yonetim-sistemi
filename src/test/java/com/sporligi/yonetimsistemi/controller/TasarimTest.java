@@ -79,7 +79,7 @@ class TasarimTest {
 
         assertThat(html).contains("/css/app.css", "sl-navbar", "sl-footer", "Puan Durumu", "</html>");
         assertThat(html).containsPattern("class=\"nav-link active\"[^>]*aria-current=\"page\"");
-        assertThat(html.split("sl-rozet-yakinda", -1)).as("4 pasif menü (Turnuvalar 9., Fikstür 6. adımda açıldı)").hasSize(5);
+        assertThat(html.split("sl-rozet-yakinda", -1)).as("3 pasif menü (Turnuvalar 9., Fikstür 6., İstatistikler 13. adımda açıldı)").hasSize(4);
         for (String menu : new String[]{"Turnuvalar", "Fikstür", "Takımlar", "Oyuncular", "Sahalar", "İstatistikler"}) {
             assertThat(html).contains(menu);
         }

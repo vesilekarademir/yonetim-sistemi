@@ -64,11 +64,17 @@
                         <i class="bi bi-calendar3"></i> Fikstür
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/istatistikler}"
+                       th:classappend="${aktif == 'istatistikler'} ? 'active'"
+                       th:attr="aria-current=${aktif == 'istatistikler'} ? 'page' : null">
+                        <i class="bi bi-bar-chart"></i> İstatistikler
+                    </a>
+                </li>
                 <!-- Henüz olmayan sayfalar: pasif + "yakında" rozeti. Sayfa eklendikçe yukarıdaki gibi bağlantıya çevrilir. -->
                 <li th:replace="~{fragments/layout :: menuYakinda('Takımlar', 'bi-people')}"></li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Oyuncular', 'bi-person-badge')}"></li>
                 <li th:replace="~{fragments/layout :: menuYakinda('Sahalar', 'bi-geo-alt')}"></li>
-                <li th:replace="~{fragments/layout :: menuYakinda('İstatistikler', 'bi-bar-chart')}"></li>
             </ul>
         </div>
     </div>

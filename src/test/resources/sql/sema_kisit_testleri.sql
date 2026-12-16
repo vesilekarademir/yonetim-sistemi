@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009) ve 12b (V9 SL010, 0,5 adım) kısıt ve trigger testleri.
+-- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) ve 13 (V10 VIEW) kısıt, trigger ve VIEW testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -171,6 +171,24 @@ SELECT pg_temp.t(86,'İstatistik V9','Ara adımda tutarsız, sonda tutarlı: sko
 SELECT pg_temp.t(87,'İstatistik V9','Aynı ara adım ertelemeden (IMMEDIATE) yapılırsa',   'SL010', 'SET CONSTRAINTS ALL IMMEDIATE; UPDATE match_results SET home_score = 4 WHERE match_id = 9006; UPDATE player_match_stats SET goals = 4 WHERE match_id = 9006 AND player_id = 9003');
 SELECT pg_temp.t(88,'İstatistik V9','Voleybolda toplam kontrolü yok: T6 maçına (2-3) P1 B adına 25 sayı', 'OK', 'SET CONSTRAINTS ALL DEFERRED; INSERT INTO venue_sports VALUES (9002, ''VOLEYBOL''); UPDATE matches SET status = ''PLANLANDI'', venue_id = 9002, match_date = ''2026-12-22'', match_time = ''15:00'' WHERE id = 9075; INSERT INTO player_match_stats (match_id, player_id, team_id, goals, rating) VALUES (9075, 9001, 9002, 25, 8.5); SET CONSTRAINTS ALL IMMEDIATE');
 SELECT pg_temp.t(89,'İstatistik V9','Maçın tüm istatistiği silinir → kontrol dışı (zorunluluk serviste)', 'OK', 'SET CONSTRAINTS ALL DEFERRED; DELETE FROM player_match_stats WHERE match_id = 9006; SET CONSTRAINTS ALL IMMEDIATE');
+
+-- ---------------- Takım gözünden maç sonuçları (V10: v_takim_mac_sonuclari) ----------------
+-- T7 futbol: 9090 A–B OYNANDI 3-1; 9091 B–A PLANLANDI ve 9092 A–B IPTAL (ikisine de sonuç satırı yazılır).
+-- pg_temp.k(koşul): koşul sağlanmazsa VW001 hatası veren DO bloğu (beklenen 'OK').
+CREATE FUNCTION pg_temp.k(p_kosul text) RETURNS text LANGUAGE sql AS $$
+  SELECT format('DO $x$ BEGIN IF NOT (%s) THEN RAISE EXCEPTION ''VIEW beklenen sonucu vermedi'' USING ERRCODE = ''VW001''; END IF; END $x$', p_kosul)
+$$;
+SELECT pg_temp.t(90,'VIEW V10','T7, OYNANDI/PLANLANDI/IPTAL maçlar ve sonuçları (hazırlık)', 'OK',
+       'INSERT INTO tournaments (id, name, sport_type, start_date, end_date) VALUES (9007, ''T7 Test Turnuvası'', ''FUTBOL'', ''2026-12-01'', ''2026-12-31''); '
+       || pg_temp.m(9090,9007,9001,9002,9001,'2026-12-28','19:00','OYNANDI') || '; '
+       || pg_temp.m(9091,9007,9002,9001,9001,'2026-12-29','19:00','PLANLANDI') || '; '
+       || pg_temp.m(9092,9007,9001,9002,9001,'2026-12-30','19:00','IPTAL') || '; '
+       || 'INSERT INTO match_results (match_id, home_score, away_score) VALUES (9090, 3, 1), (9091, 5, 0), (9092, 0, 4)');
+SELECT pg_temp.t(91,'VIEW V10','Yalnızca OYNANDI maç; her maç için iki satır',          'OK', pg_temp.k('(SELECT count(*) FROM v_takim_mac_sonuclari WHERE tournament_id = 9007) = 2 AND NOT EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE match_id IN (9091, 9092))'));
+SELECT pg_temp.t(92,'VIEW V10','Ev satırı: A, rakip B, ev sahibi, 3-1, G',               'OK', pg_temp.k('EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE match_id = 9090 AND team_id = 9001 AND rakip_id = 9002 AND ev_sahibi AND atilan = 3 AND yenilen = 1 AND sonuc = ''G'')'));
+SELECT pg_temp.t(93,'VIEW V10','Deplasman satırı ters: B, rakip A, 1-3, M',              'OK', pg_temp.k('EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE match_id = 9090 AND team_id = 9002 AND rakip_id = 9001 AND NOT ev_sahibi AND atilan = 1 AND yenilen = 3 AND sonuc = ''M'')'));
+SELECT pg_temp.t(94,'VIEW V10','Skor 3-3 yapılır: iki satır da B (VIEW veri saklamaz)',  'OK', 'UPDATE match_results SET away_score = 3 WHERE match_id = 9090; ' || pg_temp.k('(SELECT count(*) FROM v_takim_mac_sonuclari WHERE match_id = 9090 AND sonuc = ''B'') = 2'));
+SELECT pg_temp.t(95,'VIEW V10','Maç IPTAL edilince VIEW''dan çıkar',                     'OK', 'UPDATE matches SET status = ''IPTAL'' WHERE id = 9090; ' || pg_temp.k('NOT EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE tournament_id = 9007)'));
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,

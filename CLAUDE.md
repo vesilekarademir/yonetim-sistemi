@@ -49,6 +49,7 @@ Migration'lar:
 - `V7__venue_sports.sql`: `venue_sports` (saha × uygun spor türü) ve `trg_matches_venue_sport` (SL007)
 - `V8__match_result_rules.sql`: `trg_match_results_rules` (SL008, SL009)
 - `V9__match_stats_rules.sql`: `ck_player_match_stats_rating_step` (puan 0,5 adım; mevcut puanlar yuvarlanır) ve ertelenmiş (`DEFERRABLE INITIALLY DEFERRED`) constraint trigger'lar `trg_player_match_stats_tutarlilik`, `trg_match_results_tutarlilik` (SL010)
+- `V10__v_takim_mac_sonuclari.sql`: `v_takim_mac_sonuclari` VIEW'u (her OYNANDI maç için ev ve deplasman gözünden iki satır: atılan, yenilen, sonuç G/B/M). Puan tablosu ve istatistik sorguları bunu kullanır.
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -76,7 +77,7 @@ Migration'lar:
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
 - **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar ve kodlar: SL001–SL010, `ck_player_match_stats_rating_step`, `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
 - **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
-- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (89 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (95 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -97,6 +98,7 @@ Migration'lar:
   - Bu yöntem varsayılan izolasyon seviyesini (READ COMMITTED) varsayar.
 - Trigger'lar hem INSERT hem UPDATE senaryolarıyla, eşzamanlılık dahil test edilir.
 - Testler H2 ile **değil**, gerçek PostgreSQL'de (`spor_ligi_test` veritabanı) çalışır.
+- **Hızlı mod (test sıklığı):** Geliştirme sırasında yalnızca değişen ve yeni test sınıfları çalıştırılır (`./mvnw test -Dtest='A,B'`; PowerShell'de `mvnw.cmd` virgülü böldüğü için Bash'ten). Tüm JUnit paketi ve psql testleri tur sonunda bir kez çalıştırılır; psql yalnızca DB (migration, trigger, VIEW) değiştiyse.
 - Arayüz metinleri Türkçe yazılır; Thymeleaf + Bootstrap 5 kullanılır.
 - Yeni her sayfa ortak layout'u (`fragments/layout :: sayfa(~{::title}, ~{::main}, '<menü kodu>')`) ve `app.css` bileşenlerini (`sl-kart`, `sl-tablo`, `sl-form`, flash mesajları) kullanır; sayfaya özel stil yazılmaz. Sayfa eklenince navbar'daki "yakında" öğesi bağlantıya çevrilir.
 - Her değişiklik küçük adımlarla yapılır. Büyük değişikliklerden önce plan sunulur ve her adım için ayrı onay alınır. Veri silen işlemlerden (DROP/TRUNCATE/DELETE) önce ayrıca onay istenir.
@@ -126,10 +128,10 @@ Güncel durum:
 - Şema V1–V9 migration'larıyla kuruluyor. Kısıtlar isimlendirilmiş (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`, `ix_`).
   - `tournaments.sport_type` değerleri büyük harfli kodlardır: `FUTBOL`, `BASKETBOL`, `VOLEYBOL`.
   - Takım, saha ve turnuva adları tekildir (turnuvada büyük-küçük harf farkı gözetilmez).
-- Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Sorgu CTE ve UNION ALL ile ev/deplasman satırlarını birleştiriyor, LEFT JOIN ve GROUP BY kullanıyor.
+- Puan tablosu turnuva bazında, tek bir native SQL sorgusuyla hesaplanıyor: `StandingRepository.puanDurumu`. Ev/deplasman satırları `v_takim_mac_sonuclari` VIEW'undan gelir (V10); sorgu LEFT JOIN ve GROUP BY kullanıyor. İstatistikler: `IstatistikRepository` (FILTER, ROW_NUMBER, RANK, gaps-and-islands).
   - Puan kuralı sorgudaki CASE ifadesindedir: FUTBOL 3/1/0, BASKETBOL 2/1, VOLEYBOL 3/0.
   - Takım adı `COLLATE "tr-TR-x-icu"` ile sıralanır; PostgreSQL ICU desteğiyle kurulmuş olmalıdır (README).
-- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur`, `/turnuva/{id}/fikstur` (`?tur=` ve `?durum=` filtreleri, planlama ilerlemesi), `/turnuva/{tid}/fikstur/mac/{macId}/planla` (GET/POST) ve `/iptal` (POST), `/turnuva/{id}/fikstur/otomatik` (form, önizleme POST, `/kaydet` POST), `/mac/{id}` (maç detayı; fikstürde skor/"vs" buraya bağlanır), `/mac/{id}/sonuc` (GET/POST; PLANLANDI maçta giriş, OYNANDI maçta düzeltme) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
+- Ekranlar: `/` (varsayılan turnuvanın puan tablosu ve turnuva seçimi), `/turnuva/{id}/puan-durumu`, `/turnuvalar` (liste, `/yeni`, `/{id}` başvuru bölümüyle ve `?durum=` filtresiyle, `/{id}/duzenle`, `/{id}/sil`, `/{id}/basvurular/…`, `/{id}/fikstur` POST), `/fikstur`, `/turnuva/{id}/fikstur` (`?tur=` ve `?durum=` filtreleri, planlama ilerlemesi), `/turnuva/{tid}/fikstur/mac/{macId}/planla` (GET/POST) ve `/iptal` (POST), `/turnuva/{id}/fikstur/otomatik` (form, önizleme POST, `/kaydet` POST), `/mac/{id}` (maç detayı; fikstürde skor/"vs" buraya bağlanır), `/mac/{id}/sonuc` (GET/POST; PLANLANDI maçta giriş, OYNANDI maçta düzeltme), `/istatistikler` ve `/turnuva/{id}/istatistikler` (`?takim1=&takim2=` karşılaştırma) ve `/takim-ekle`. Hepsi ortak layout'u kullanır; ortak rozetler (spor türü, turnuva durumu, başvuru durumu, maç durumu, tarih aralığı) `fragments/bilesenler.html` dosyasındadır. Türkçe 404/500 sayfaları `templates/error/` altındadır. `users` tablosu ve entity'si var; ancak repository, Spring Security ve giriş yok.
 - Windows'ta bash'ten psql/curl ile Türkçe karakter gönderirken kodlama bozulabilir. Testlerde UTF-8 percent-encoding ya da ASCII veri kullanılmalı.
 
 Adımlar:
@@ -151,7 +153,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b) tamamlandı. 16. adım 12 ile birleştirildi. Kalan sıra: 13 → 14 → 15 → 17 → 18 → 19 → 20 → 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b) ve 13 tamamlandı. 16. adım 12 ile birleştirildi. Kalan sıra: 14 → 15 → 17 → 18 → 19 → 20 → 21.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -188,7 +190,10 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
     - Skor ve istatistik tek transaction. Detayda "Gol: …" (basketbol/voleybolda "Sayı"), asistler ve en yüksek puanlı oyuncu. Seed maçının düzeltme formu değişiklik yapılmadan kaydedilebilmeli.
     - Düzeltmede eski istatistikler toplu JPQL DELETE ile silinir, yenileri eklenir (Hibernate flush'ta INSERT'i DELETE'ten önce yazar).
     - 306/306 JUnit testi (`MatchResultServiceTest` 31, `MacSayfaTest` 12, `TriggerHataCevirisiTest` 15) ve 89/89 psql testi geçti. Seed'deki 408 puanın 316'sı yuvarlandı; trendler korundu.
-- [ ] 13. G/B/M istatistikleri (native SQL, JOIN ve aggregate): takım bazında ev ve deplasman ayrı G/B/M, gol ortalaması ve son 5 maç formu. Ekran: takım detay sayfası.
+- [x] 13. G/B/M istatistikleri: `/istatistikler` (turnuva seçimli; takım detay sayfası 14. adıma kaldı). V10 VIEW `v_takim_mac_sonuclari`; puan tablosu da bu VIEW'u kullanıyor.
+  - Takım tablosu (iç saha/deplasman O/G/B/M/AG/YG, genel G% ve ortalamalar; FILTER + NULLIF), form (ROW_NUMBER, son 5, en yeni sağda), seriler (gaps-and-islands: en uzun G, şu anki seri, yenilmezlik/galibiyetsizlik), turnuva özeti (RANK ile eşitlikte tüm maçlar), karşılaştırma (aynı spordaki tüm turnuvalar).
+  - "Maçın oyuncusu" eşitliği: puan → gol → asist (RANK); tam eşitlikte hepsi.
+  - 331/331 JUnit testi (`IstatistikServiceTest` 13, `IstatistikSayfaTest` 9, `MacSayfaTest` +3) ve 95/95 psql testi geçti.
 - [ ] 14. Takım ve oyuncu yönetimi: takım listeleme/düzenleme, oyuncu ekleme, aktif kadro görüntüleme. `TeamPlayerRepository` eklenir.
   - Aynı adlı takım eklenince şu an `uq_teams_name` yüzünden 500 sayfası açılıyor; formda "Bu adla bir takım zaten var." mesajı gösterilecek.
 - [ ] 15. Transfer ve kadro güncelleme: `TransferService`.
