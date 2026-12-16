@@ -95,15 +95,6 @@ body.sl-body {
     filter: invert(1);
 }
 
-.sl-rozet-yakinda {
-    font-size: 0.65rem;
-    font-weight: 600;
-    text-transform: lowercase;
-    vertical-align: middle;
-    color: var(--sl-ana);
-    background: rgba(252, 163, 17, 0.55);
-}
-
 /* ------------------------------------------------------------------ sayfa başlığı ve kart */
 
 .sl-sayfa-baslik {
@@ -1150,3 +1141,13 @@ body.sl-body {
 @media (min-width: 1200px) and (max-width: 1399.98px) {
     .sl-navbar #slMenu > ul:first-child .nav-link .bi { display: none; }
 }
+
+/* Takvim yana kaydırılınca saat sütunu sabit kalsın (mobilde 7 gün tek ekrana sığmaz) */
+.sl-takvim .sl-takvim-saat {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bs-body-bg, #fff);
+    box-shadow: 1px 0 0 var(--bs-border-color, #dee2e6);
+}
+.sl-takvim thead .sl-takvim-saat { background: var(--sl-ana); }

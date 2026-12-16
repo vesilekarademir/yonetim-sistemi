@@ -17,10 +17,6 @@ import java.util.Optional;
 
 public interface PlayerRepository extends JpaRepository<Player, Long> {
 
-    // Bir takıma ait aktif oyuncuları N:N TeamPlayer ara tablosu üzerinden çeker
-    @Query("SELECT tp.player FROM TeamPlayer tp WHERE tp.team.id = :teamId AND tp.leftAt IS NULL")
-    List<Player> findActivePlayersByTeamId(@Param("teamId") Long teamId);
-
     /**
      * Oyuncu satırını SELECT … FOR UPDATE ile okur: aynı oyuncu için eşzamanlı transfer, kadroya ekleme
      * ve kadrodan çıkarma sıraya girer (ikincisi ilkinin sonucunu görür).

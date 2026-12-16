@@ -23,8 +23,8 @@
                         <thead>
                         <tr>
                             <th scope="col" class="sl-metin">Kullanıcı</th>
-                            <th scope="col" class="sl-metin">Rol</th>
-                            <th scope="col" class="sl-metin">Durum</th>
+                            <th scope="col" class="sl-metin d-none d-sm-table-cell">Rol</th>
+                            <th scope="col" class="sl-metin d-none d-sm-table-cell">Durum</th>
                             <th scope="col" class="sl-metin text-end">İşlem</th>
                         </tr>
                         </thead>
@@ -34,19 +34,25 @@
                                 <span th:text="${u.username}">hakem1</span>
                                 <div class="sl-alt-metin" th:if="${u.createdAt != null}"
                                      th:text="|Eklenme: ${#temporals.format(u.createdAt, 'dd.MM.yyyy')}|">Eklenme</div>
+                                <div class="d-sm-none mt-1">
+                                    <span th:replace="~{fragments/bilesenler :: rolRozeti(${u.role})}"></span>
+                                    <span th:if="${u.active}" class="badge text-bg-success">Aktif</span>
+                                    <span th:unless="${u.active}" class="badge text-bg-secondary">Pasif</span>
+                                </div>
                             </td>
-                            <td class="sl-metin">
+                            <td class="sl-metin d-none d-sm-table-cell">
                                 <span th:replace="~{fragments/bilesenler :: rolRozeti(${u.role})}"></span>
                             </td>
-                            <td class="sl-metin">
+                            <td class="sl-metin d-none d-sm-table-cell">
                                 <span th:if="${u.active}" class="badge text-bg-success">Aktif</span>
                                 <span th:unless="${u.active}" class="badge text-bg-secondary">Pasif</span>
                             </td>
                             <td class="sl-metin text-end">
-                                <form th:action="@{/kullanicilar/{id}/sifre(id=${u.id})}" method="post" class="sl-satir-form d-inline-flex gap-1">
+                                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                <form th:action="@{/kullanicilar/{id}/sifre(id=${u.id})}" method="post" class="d-inline-flex gap-1">
                                     <label class="visually-hidden" th:for="|sifre-${u.id}|">Yeni şifre</label>
-                                    <input type="password" th:id="|sifre-${u.id}|" name="sifre" class="form-control form-control-sm"
-                                           placeholder="Yeni şifre" autocomplete="new-password" th:minlength="${minSifre}" required>
+                                    <input type="password" th:id="|sifre-${u.id}|" name="sifre" class="form-control form-control-sm w-auto"
+                                           placeholder="Yeni şifre" autocomplete="new-password" th:minlength="${minSifre}" required size="10">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
                                         <i class="bi bi-key"></i> Sıfırla
                                     </button>
@@ -62,6 +68,7 @@
                                         <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-person-check"></i> Aktif yap</button>
                                     </form>
                                 </th:block>
+                                </div>
                             </td>
                         </tr>
                         </tbody>

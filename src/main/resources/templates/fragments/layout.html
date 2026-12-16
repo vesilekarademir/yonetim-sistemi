@@ -71,7 +71,6 @@
                         <i class="bi bi-bar-chart"></i> İstatistikler
                     </a>
                 </li>
-                <!-- Henüz olmayan sayfalar: pasif + "yakında" rozeti. Sayfa eklendikçe yukarıdaki gibi bağlantıya çevrilir. -->
                 <li class="nav-item">
                     <a class="nav-link" th:href="@{/takimlar}"
                        th:classappend="${aktif == 'takimlar'} ? 'active'"
@@ -125,14 +124,6 @@
         </div>
     </div>
 </nav>
-
-<!-- Pasif menü öğesi (sayfası henüz yok) -->
-<li th:fragment="menuYakinda(ad, ikon)" class="nav-item">
-    <span class="nav-link disabled" aria-disabled="true">
-        <i class="bi" th:classappend="${ikon}"></i> <span th:text="${ad}">Menü</span>
-        <span class="badge sl-rozet-yakinda">yakında</span>
-    </span>
-</li>
 
 <!-- ============================================================ flash mesajları -->
 <!-- Controller'da: redirectAttributes.addFlashAttribute("basari" | "hata", "Türkçe mesaj") -->

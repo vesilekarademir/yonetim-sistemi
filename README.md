@@ -1,53 +1,124 @@
 # Amatör Spor Ligi Yönetim Sistemi
 
-Üniversite içi futbol, basketbol ve voleybol turnuvalarını yöneten bir web uygulaması.
-Spring Boot, PostgreSQL ve Thymeleaf ile yazıldı. Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md).
+Üniversite içi futbol, basketbol ve voleybol turnuvalarını yöneten bir web uygulaması. "Web Veritabanı Uygulamaları" dersi projesidir.
+
+- Takımlar turnuvalara başvurur ve onaylanır. Fikstür otomatik üretilir, maçlara saha ve tarih atanır.
+- Maç sonuçları ve oyuncu istatistikleri girilir. Puan durumu ve bütün istatistikler PostgreSQL'de JOIN ve aggregate sorgularla hesaplanır.
+- En önemli iş kuralları (ör. "bir takım aynı turnuvada aynı gün iki maç oynayamaz") veritabanında trigger ve kısıtlarla da güvence altındadır.
+
+Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı rapor: [docs/rapor.md](docs/rapor.md). Sunum hazırlığı: [docs/sunum-hazirlik.md](docs/sunum-hazirlik.md).
+
+**Teknolojiler:** Java 17, Spring Boot 4 (Web MVC, Data JPA, Security, Thymeleaf), PostgreSQL 17, Flyway, Bootstrap 5.
+
+## Özellikler
+
+| # | Özellik | Ekran |
+|---|---|---|
+| 1 | Turnuva oluşturma; takımların başvurusu, onay/red ve yeniden değerlendirme | `/turnuvalar`, `/turnuvalar/{id}` |
+| 2 | Round-robin fikstür (tek/çift devre, bay); elle ve otomatik saha/tarih/saat planlama | `/turnuva/{id}/fikstur` |
+| 3 | Maç sonucu ve oyuncu istatistiği girişi; puan durumu otomatik | `/mac/{id}/sonuc`, `/` |
+| 4 | G/B/M istatistikleri: iç saha/deplasman, form, seriler, iki takım karşılaştırması | `/turnuva/{id}/istatistikler` |
+| 5 | Aynı turnuvada aynı gün iki maç yok (PostgreSQL trigger + servis) | planlama ekranları |
+| 6 | Oyuncu transferi, kadroya ekleme/çıkarma, kadro geçmişi | `/oyuncular/{id}`, `/takimlar/{id}` |
+| 7 | Gol/sayı kralı, asist kralı, en yüksek ortalama puan | `/turnuva/{id}/istatistikler#bireysel` |
+| 8 | Saha yönetimi; haftalık saha takvimi ve günlük doluluk | `/sahalar`, `/sahalar/{id}/takvim` |
+| Ekstra | Maç sonrası performans puanı ve oyuncunun form grafiği (sparkline) | `/oyuncular/{id}` |
+| + | Giriş ve roller (ADMIN, REFEREE), Türkçe 403/404/500 sayfaları, mobil uyumlu arayüz | `/giris`, `/kullanicilar` |
+
+## Ekran görüntüleri
+
+| | |
+|---|---|
+| ![Puan durumu](docs/img/puan-durumu.jpg) Puan durumu | ![Fikstür ve planlama](docs/img/fikstur-planlama.jpg) Fikstür ve planlama ilerlemesi |
+| ![Sonuç girişi](docs/img/sonuc-girisi.jpg) Sonuç ve oyuncu istatistiği girişi | ![İstatistikler](docs/img/istatistikler.jpg) G/B/M istatistikleri |
+| ![Krallar](docs/img/krallar.jpg) Bireysel sıralamalar (mini sparkline'lı) | ![Oyuncu sparkline](docs/img/oyuncu-sparkline.jpg) Oyuncu detayı: transfer çizgili form grafiği |
+| ![Saha takvimi](docs/img/saha-takvimi.jpg) Haftalık saha takvimi | ![Mobil](docs/img/mobil-fikstur.jpg) Mobil görünüm (375 px) |
 
 ## Kurulum
 
-### Gereksinimler
-- Java 17. Maven gerekmez; proje Maven Wrapper (`mvnw.cmd`) ile gelir.
-- PostgreSQL 17, **ICU desteğiyle kurulmuş olmalı.**
-  - Puan tablosu takım adlarını Türkçe alfabeye göre sıralamak için `tr-TR-x-icu` collation'ını kullanır. Bu collation yoksa sorgu hata verir.
-  - Windows'taki resmi (EDB) kurulumda ICU varsayılan olarak gelir.
-  - Kontrol:
-    ```sql
-    SELECT collname FROM pg_collation WHERE collname = 'tr-TR-x-icu';   -- 1 satır dönmeli
-    ```
-  - Test takımındaki `VeritabaniOrtamiTest` testi de collation yoksa anlaşılır bir mesajla başarısız olur.
+### 1. JDK
+- Java 17 gerekir (geliştirmede Temurin 17 kullanıldı). Kontrol: `java -version`.
+- Maven kurmanız gerekmez; proje Maven Wrapper (`mvnw.cmd`) ile gelir.
 
-### Veritabanı
+### 2. PostgreSQL (ICU desteğiyle)
+- PostgreSQL 17 kurun. Windows'taki resmi (EDB) kurulumda ICU varsayılan olarak gelir.
+- Puan tablosu takım adlarını Türkçe alfabeye göre sıralamak için `tr-TR-x-icu` collation'ını kullanır. Bu collation yoksa sorgu hata verir. Kontrol:
+  ```sql
+  SELECT collname FROM pg_collation WHERE collname = 'tr-TR-x-icu';   -- 1 satır dönmeli
+  ```
+- Test paketindeki `VeritabaniOrtamiTest` de collation yoksa anlaşılır bir mesajla başarısız olur.
+
+### 3. Veritabanları
 ```sql
-CREATE DATABASE spor_ligi_db;
-CREATE DATABASE spor_ligi_test;   -- testler için
+CREATE DATABASE spor_ligi_db;     -- uygulama
+CREATE DATABASE spor_ligi_test;   -- testler
 ```
-Tablolar uygulama ilk açıldığında Flyway migration'larıyla kurulur (`src/main/resources/db/migration`).
+Tablolar uygulama ilk açıldığında Flyway migration'larıyla kurulur (`src/main/resources/db/migration`, V1–V11). Elle tablo oluşturmayın.
 
-Veritabanı şifresi dosyalara yazılmaz; `DB_PASSWORD` ortam değişkeninden okunur:
+### 4. Ortam değişkenleri
+Şifreler hiçbir dosyaya yazılmaz; ortam değişkenlerinden okunur.
+
+| Değişken | Ne için | Ne zaman gerekir |
+|---|---|---|
+| `DB_PASSWORD` | `postgres` kullanıcısının şifresi | Her zaman. Yoksa uygulama "password authentication failed" hatasıyla kapanır. |
+| `ADMIN_USERNAME` | İlk yöneticinin kullanıcı adı | `users` tablosu boşken, ilk açılışta |
+| `ADMIN_PASSWORD` | İlk yöneticinin şifresi (en az 8 karakter) | `users` tablosu boşken, ilk açılışta |
+
+Kalıcı tanımlama (ardından terminali ve VS Code'u yeniden açın):
 ```powershell
-setx DB_PASSWORD "<postgres şifresi>"   # ardından terminali yeniden açın
-```
-
-### İlk yönetici (giriş)
-Sayfaları görüntülemek için giriş gerekmez. Yönetim işlemleri için kullanıcılar `users` tablosundadır (şifreler BCrypt ile saklanır):
-- **ADMIN** her şeyi yönetir (turnuva, başvuru, fikstür, planlama, takım, oyuncu, saha, transfer, kullanıcılar).
-- **REFEREE** (hakem) yalnızca maç sonucu ve oyuncu istatistiği girer/düzeltir.
-
-İlk yönetici dosyaya yazılmaz. Uygulama açılırken `users` tablosu **boşsa**, `ADMIN_USERNAME` ve `ADMIN_PASSWORD` ortam değişkenlerinden bir ADMIN oluşturulur. Değişkenler tanımlı değilse uygulama yine açılır ve log'a bir uyarı yazılır.
-```powershell
+setx DB_PASSWORD "<postgres şifresi>"
 setx ADMIN_USERNAME "admin"
-setx ADMIN_PASSWORD "<en az 8 karakterlik şifre>"   # ardından terminali ve VS Code'u yeniden açın
+setx ADMIN_PASSWORD "<en az 8 karakterlik şifre>"
 ```
-- Kullanıcı adı: 3–50 karakter; harf (Türkçe karakter olmadan), rakam, `.`, `_`, `-`.
-- Değişkenler yalnızca ilk açılışta (tablo boşken) okunur. Sonradan değiştirmek bir şey yapmaz; şifre, yönetici olarak girildikten sonra **Kullanıcılar** sayfasından sıfırlanır.
-- Hakemler **Kullanıcılar** sayfasından eklenir. Kullanıcılar silinmez, pasif yapılır; pasif kullanıcı giriş yapamaz.
-- Değişkenleri yalnızca o terminal için tanımlamak isterseniz: `$env:ADMIN_USERNAME = "admin"`, `$env:ADMIN_PASSWORD = "..."`.
+Yalnızca o terminal için: `$env:DB_PASSWORD = "..."`, `$env:ADMIN_USERNAME = "admin"`, `$env:ADMIN_PASSWORD = "..."`.
 
-### Çalıştırma
+- `ADMIN_*` değişkenleri yalnızca `users` tablosu **boşken** okunur. Tanımlı değillerse uygulama yine açılır, log'a uyarı yazılır ve yalnızca görüntüleme yapılabilir.
+- Kullanıcı adı: 3–50 karakter; harf (Türkçe karakter olmadan), rakam, `.`, `_`, `-`.
+- Sonradan şifre değiştirmek için değişkeni değil, yönetici olarak girip **Kullanıcılar** sayfasını kullanın.
+
+### 5. Çalıştırma
 ```powershell
-.\mvnw.cmd spring-boot:run                                    # http://localhost:8081
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"   # örnek veriyle
-.\mvnw.cmd test                                               # spor_ligi_test üzerinde
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"   # örnek veriyle, http://localhost:8081
+.\mvnw.cmd spring-boot:run                                    # örnek veri olmadan
 ```
-- `dev` profili, `db/seed/R__ornek_veri.sql` dosyasındaki örnek veriyi yükler. **Seed dosyası her değiştiğinde dev veritabanı sıfırlanır.**
-- Testler yalnızca adı `_test` ile biten bir veritabanında çalışır; aksi halde başlamaz.
+- `dev` profili `db/seed/R__ornek_veri.sql` dosyasındaki örnek veriyi yükler: 8 takım, 96 oyuncu, 3 transfer, 3 turnuva (futbol, basketbol, voleybol), 32 maç, 408 oyuncu istatistiği, 3 saha.
+- **Uyarı:** Seed dosyası her değiştiğinde dev profiliyle ilk açılışta dev veritabanı sıfırlanır (arayüzden girilen veriler gider). `users` tablosuna dokunulmaz.
+
+### 6. Testler
+```powershell
+.\mvnw.cmd test
+```
+- 486 JUnit testi gerçek PostgreSQL'de, `spor_ligi_test` veritabanında çalışır (H2 kullanılmaz). Testler veritabanı adı `_test` ile bitmiyorsa başlamaz; her test tabloları temizler.
+- Tüm paket yaklaşık 9 dakika sürer. Tek sınıf: `.\mvnw.cmd test "-Dtest=PuanDurumuTest"`.
+- Şema, kısıt ve trigger testleri (95 senaryo; tek transaction, sonunda `ROLLBACK`):
+  ```powershell
+  & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -h localhost -U postgres -d spor_ligi_test -q -f src/test/resources/sql/sema_kisit_testleri.sql
+  ```
+
+## Roller
+
+| Rol | Neler yapabilir |
+|---|---|
+| Girişsiz ziyaretçi | Bütün sayfaları görüntüler (puan durumu, fikstür, istatistikler, takımlar, oyuncular, sahalar). Yönetim düğmelerini görmez. |
+| **REFEREE** (hakem) | Görüntüleme + maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (`/mac/{id}/sonuc`). |
+| **ADMIN** (yönetici) | Her şey: turnuva, başvuru, fikstür, planlama, takım, oyuncu, transfer, saha ve kullanıcı yönetimi. |
+
+- Yetkisiz bir yönetim adresi elle açılırsa girişsiz kullanıcı giriş sayfasına, yetkisi yetmeyen kullanıcı Türkçe 403 sayfasına gider.
+- Hakemler **Kullanıcılar** sayfasından eklenir. Kullanıcılar silinmez, pasif yapılır; pasif kullanıcı giriş yapamaz. Şifreler BCrypt ile saklanır. CSRF koruması açıktır.
+
+## Proje yapısı
+```
+src/main/java/com/sporligi/yonetimsistemi/
+  entity/       JPA entity'leri ve enum'lar
+  repository/   Spring Data repository'leri; istatistikler native SQL
+  service/      iş kuralları, DB hatalarının Türkçe çevirisi
+  controller/   Thymeleaf controller'ları (Türkçe URL'ler)
+  dto/          ekran verileri ve projection'lar
+  config/       güvenlik ve uygulama ayarları
+src/main/resources/
+  db/migration/ Flyway migration'ları (V1–V11)
+  db/seed/      dev örnek verisi (R__ornek_veri.sql)
+  templates/    Thymeleaf şablonları (ortak layout: fragments/layout.html)
+  static/css/   app.css
+docs/           proje tanımı, rapor, sunum hazırlığı, ekran görüntüleri
+```

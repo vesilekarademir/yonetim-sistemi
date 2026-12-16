@@ -101,7 +101,7 @@ Migration'lar:
 - Testler H2 ile **değil**, gerçek PostgreSQL'de (`spor_ligi_test` veritabanı) çalışır.
 - **Hızlı mod (test sıklığı):** Geliştirme sırasında yalnızca değişen ve yeni test sınıfları çalıştırılır (`./mvnw test -Dtest='A,B'`; PowerShell'de `mvnw.cmd` virgülü böldüğü için Bash'ten). Tüm JUnit paketi ve psql testleri tur sonunda bir kez çalıştırılır; psql yalnızca DB (migration, trigger, VIEW) değiştiyse.
 - Arayüz metinleri Türkçe yazılır; Thymeleaf + Bootstrap 5 kullanılır.
-- Yeni her sayfa ortak layout'u (`fragments/layout :: sayfa(~{::title}, ~{::main}, '<menü kodu>')`) ve `app.css` bileşenlerini (`sl-kart`, `sl-tablo`, `sl-form`, flash mesajları) kullanır; sayfaya özel stil yazılmaz. Sayfa eklenince navbar'daki "yakında" öğesi bağlantıya çevrilir.
+- Yeni her sayfa ortak layout'u (`fragments/layout :: sayfa(~{::title}, ~{::main}, '<menü kodu>')`) ve `app.css` bileşenlerini (`sl-kart`, `sl-tablo`, `sl-form`, flash mesajları) kullanır; sayfaya özel stil yazılmaz. Yeni menü öğesi navbar'a doğrudan bağlantı olarak eklenir (pasif "yakında" öğeleri 18. adımda kalktı).
 - **Yetki:**
   - Yönetim düğmeleri `sec:authorize="hasRole('ADMIN')"` ile gizlenir; sonuç girişi `hasAnyRole('ADMIN','REFEREE')`.
   - `sec:authorize`, `th:replace` ile aynı öğede kullanılmaz (replace önce çalışır); `th:block` ile sarılır.
@@ -159,7 +159,7 @@ Adımlar:
   - Durum geçişleri: TASLAK→PLANLANDI→OYNANDI; TASLAK veya PLANLANDI→IPTAL; IPTAL→PLANLANDI (tüm kontrollerden yeniden geçerek). OYNANDI maçın tarihi, saati, sahası ve takımları değiştirilemez.
   - JUnit testleri `spor_ligi_test` veritabanında: commit edilen eşzamanlı INSERT ve UPDATE ile birlikte.
 
-Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b), 13, 14, 15, 17, 18, 19 ve 20 tamamlandı. 16. adım 12 ile birleştirildi. Kalan: 21.
+Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca kendi servis, controller, şablon ve testleri yazılır; her adım tek başına test edilebilir. Numaralar korunur; **uygulama sırası listedeki sıradır**. Ekranlar kullanıcı akışına göre yapılır. 7, 8, 9, 10, 6 ve 11 tamamlandı; 12 (12a ve 12b), 13, 14, 15, 17, 18, 19 ve 20 tamamlandı. 16. adım 12 ile birleştirildi. 21 tamamlandı; proje v1.0.
 - [x] 7. Puan tablosu native SQL'e taşındı: `/turnuva/{id}/puan-durumu`. Ana sayfada turnuva seçimi var; Java döngüsü ve karışık turnuva hatası kaldırıldı.
   - 58/58 test geçti.
   - Seed ile futbol tablosu 4. adımdaki psql sonucuyla aynı çıktı; basketbol tablosu elle hesaplanan sonuçla aynı.
@@ -225,6 +225,6 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - İlk ADMIN, ortam değişkenindeki şifreyle oluşturulur; şifre dosyaya yazılmaz. Rol testleri yazılır.
   - Uygulandı: `GuvenlikAyarlari` (GET herkese açık; yönetim formları ve bütün POST'lar ADMIN; `/mac/*/sonuc` ADMIN+REFEREE; varsayılan kapalı), `KullaniciDetayServisi`, `KullaniciService`, `IlkYoneticiOlusturucu`, V11. CSRF açık. Navbar'da kullanıcı adı + rol rozeti açılır menüsü (Kullanıcılar, Çıkış); navbar 1200 px altında katlanır.
   - 486/486 JUnit testi geçti (415 eski + 71 yeni: `ErisimMatrisiTest` 62, `KullaniciServiceTest` 5, `KullaniciSayfaTest` 3, `HataSayfasiTest` +2; eski sayfa testleri kullanıcı ve CSRF ile güncellendi). psql 95/95.
-- [ ] 21. README ve rapor.
-  - README: kurulum, `DB_PASSWORD`, profiller ve testler.
-  - Rapor: ER diyagramı, kısıt ve trigger açıklamaları, ek tabloların gerekçesi, JOIN/aggregate sorgu örnekleri ve ekran görüntüleri.
+- [x] 21. README ve rapor: `README.md` (özellikler, ekran görüntüleri `docs/img`, kurulum, roller), `docs/rapor.md` (gereksinim tablosu, Mermaid ER, 11 tablo gerekçesi, kısıtlar ve SL001–SL010, sorgular, eşzamanlılık, testler), `docs/sunum-hazirlik.md` (15 soru, 10 dakikalık demo).
+  - Temizlik: `HELP.md`, ölü `findActivePlayersByTeamId`, kullanılmayan `menuYakinda` fragment'ı ve `.sl-rozet-yakinda` stili silindi. Mobil (375 px) 32 sayfa: taşma yok; takvimde saat sütunu sabit, kullanıcı listesinde rol/durum telefonda ad altında.
+  - 486/486 JUnit ve 95/95 psql testi geçti. Etiket: `v1.0`.
