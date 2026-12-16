@@ -36,3 +36,6 @@ build/
 *.dump
 *.sql.bak
 .env
+
+### Yerel geliştirme notu (git dışı kopya) ###
+CLAUDE.md

@@ -1,6 +1,6 @@
 /*
  * Amatör Spor Ligi – ortak tema ve bileşenler.
- * Kural (CLAUDE.md): Her sayfa ortak layout'u ve buradaki bileşenleri kullanır; sayfaya özel stil yazılmaz.
+ * Kural (docs/gelistirme-notlari.md): Her sayfa ortak layout'u ve buradaki bileşenleri kullanır; sayfaya özel stil yazılmaz.
  *
  * Renkler (futbol teması, v1.1) aşağıdaki CSS değişkenlerinden türetilir:
  *   --sl-koyu  : koyu çim yeşili – navbar, footer, başlıklar, tablo başlığı

@@ -61,7 +61,7 @@ class ErisimMatrisiTest {
                     RESTART IDENTITY CASCADE""");
     }
 
-    /** Yalnızca ADMIN'in yapabildiği işlemler: CLAUDE.md 20. adım notlarındaki bütün yönetim ekranları. */
+    /** Yalnızca ADMIN'in yapabildiği işlemler: docs/gelistirme-notlari.md 20. adım notlarındaki bütün yönetim ekranları. */
     static Stream<Arguments> yalnizcaAdmin() {
         return Stream.of(
                 // turnuva (9. adım)

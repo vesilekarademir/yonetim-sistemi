@@ -1,7 +1,7 @@
 # Rapor Notları
 
 Bu dosya, her adımın tasarım kararlarını gerekçeleriyle ve test sonuçlarını içerir; proje raporunun ham maddesidir.
-Her adımın sonunda yeni bir bölüm eklenir (CLAUDE.md kuralı).
+Her adımın sonunda yeni bir bölüm eklenir (docs/gelistirme-notlari.md kuralı).
 
 ---
 
