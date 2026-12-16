@@ -13,7 +13,7 @@
 - Maç sonuçları ve oyuncu istatistikleri girilir. Puan durumu ve bütün istatistikler PostgreSQL'de JOIN ve aggregate sorgularla hesaplanır.
 - En önemli iş kuralları (ör. "bir takım aynı turnuvada aynı gün iki maç oynayamaz") veritabanında trigger ve kısıtlarla da güvence altındadır.
 
-Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı rapor: [docs/rapor.md](docs/rapor.md). Kısa rapor (tablolar, güvenlik önlemleri, API): [docs/guvenlik-raporu.md](docs/guvenlik-raporu.md). Sunum hazırlığı: [docs/sunum-hazirlik.md](docs/sunum-hazirlik.md).
+Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı rapor: [docs/rapor.md](docs/rapor.md). Kısa rapor (tablolar, güvenlik önlemleri, API): [docs/guvenlik-raporu.md](docs/guvenlik-raporu.md) ([PDF](docs/guvenlik-raporu.pdf)). Sunum hazırlığı: [docs/sunum-hazirlik.md](docs/sunum-hazirlik.md).
 
 **Teknolojiler:** Java 17, Spring Boot 4 (Web MVC, Data JPA, Security, Thymeleaf), PostgreSQL 17, Flyway, Bootstrap 5.
 
