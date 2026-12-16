@@ -242,6 +242,6 @@ class TurnuvaSayfaTest {
     @DisplayName("Puan durumu sayfasındaki turnuva başlığı detay sayfasına bağlanır")
     void puanDurumuBasligiDetayaBaglanir() throws Exception {
         assertThat(html("/turnuva/{id}/puan-durumu", dolu))
-                .containsPattern("<a class=\"sl-baslik-link\" href=\"/turnuvalar/" + dolu + "\"");
+                .containsPattern("<a class=\"sl-hero-baslik\" href=\"/turnuvalar/" + dolu + "\"");
     }
 }

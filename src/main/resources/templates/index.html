@@ -6,45 +6,89 @@
 </head>
 <body>
 <main>
-    <div class="sl-sayfa-baslik">
-        <h1>Puan Durumu</h1>
-        <p>Maç sonuçlarından otomatik hesaplanan lig tablosu</p>
-    </div>
+    <h1 class="visually-hidden" th:if="${seciliTurnuva == null}">Puan Durumu</h1>
 
     <div class="sl-kart sl-bos" th:if="${seciliTurnuva == null}">
         <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
         Gösterilecek turnuva yok.
     </div>
 
-    <section class="sl-kart" th:if="${seciliTurnuva != null}"
-             th:with="macOynandi=${!#lists.isEmpty(standings) and standings[0].played > 0}">
-        <div class="sl-kart-baslik">
-            <div>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span th:replace="~{fragments/bilesenler :: sporRozeti(${seciliTurnuva.sportType})}"></span>
-                    <h2><a class="sl-baslik-link" th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})}"
-                           th:text="${seciliTurnuva.name}" title="Turnuva detayı">Turnuva</a></h2>
-                </div>
-                <!-- Yalnızca açıklama; puanın kendisi SQL'de hesaplanır (StandingRepository) -->
-                <div class="sl-aciklama" th:switch="${seciliTurnuva.sportType}">
-                    <span th:case="'FUTBOL'">Galibiyet 3, beraberlik 1, mağlubiyet 0 puan</span>
-                    <span th:case="'BASKETBOL'">Galibiyet 2, mağlubiyet 1 puan</span>
-                    <span th:case="'VOLEYBOL'">Galibiyet 3, mağlubiyet 0 puan</span>
-                </div>
+    <th:block th:if="${seciliTurnuva != null}">
+    <!-- Hero: CSS çim şeritleri + SVG saha çizgileri (static/img/stadyum.jpg varsa fotoğraf) ve koyu katman -->
+    <section class="sl-hero" th:classappend="|sl-spor-${seciliTurnuva.sportType}${stadyumGorseli ? ' sl-hero-foto' : ''}|">
+        <svg th:replace="~{fragments/bilesenler :: sahaCizgileri}"></svg>
+        <div class="sl-hero-icerik">
+            <div class="sl-hero-ust">
+                <span th:replace="~{fragments/bilesenler :: sporRozeti(${seciliTurnuva.sportType})}"></span>
+                <span class="sl-hero-etiket">Puan Durumu</span>
             </div>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
+            <h1><a class="sl-hero-baslik" th:href="@{/turnuvalar/{id}(id=${seciliTurnuva.id})}"
+                   th:text="${seciliTurnuva.name}" title="Turnuva detayı">Turnuva</a></h1>
+            <!-- Yalnızca açıklama; puanın kendisi SQL'de hesaplanır (StandingRepository) -->
+            <p class="sl-hero-aciklama" th:switch="${seciliTurnuva.sportType}">
+                <span th:case="'FUTBOL'">Galibiyet 3, beraberlik 1, mağlubiyet 0 puan</span>
+                <span th:case="'BASKETBOL'">Galibiyet 2, mağlubiyet 1 puan</span>
+                <span th:case="'VOLEYBOL'">Galibiyet 3, mağlubiyet 0 puan</span>
+                <span th:if="${seciliTurnuva.startDate != null or seciliTurnuva.endDate != null}"> · 
+                    <span th:replace="~{fragments/bilesenler :: tarihAraligi(${seciliTurnuva.startDate}, ${seciliTurnuva.endDate})}"></span></span>
+            </p>
+            <div class="sl-hero-secim">
                 <label for="turnuvaSecimi" class="visually-hidden">Turnuva seçin</label>
-                <select id="turnuvaSecimi" class="form-select form-select-sm sl-secim"
+                <select id="turnuvaSecimi" class="form-select sl-secim"
                         onchange="window.location.href = this.value">
                     <option th:each="t : ${turnuvalar}"
                             th:value="@{/turnuva/{id}/puan-durumu(id=${t.id})}"
                             th:selected="${t.id == seciliTurnuva.id}"
                             th:text="${t.name}">Turnuva</option>
                 </select>
-                <a sec:authorize="hasRole('ADMIN')" th:href="@{/takimlar/yeni}" class="btn btn-sm btn-sl-vurgu text-nowrap">
-                    <i class="bi bi-plus-lg"></i> Yeni Takım
+                <a th:href="@{/turnuva/{id}/fikstur(id=${seciliTurnuva.id})}" class="btn btn-sl-vurgu text-nowrap">
+                    <i class="bi bi-calendar3"></i> Fikstür
                 </a>
             </div>
+        </div>
+    </section>
+
+    <div class="row g-3 mb-3">
+        <!-- Sıradaki maç: en yakın PLANLANDI maç (StandingRepository.siradakiMac) -->
+        <div class="col-lg-5">
+            <section class="sl-kart h-100" id="siradakiMac">
+                <div class="sl-kart-baslik"><h2><i class="bi bi-alarm"></i> Sıradaki maç</h2></div>
+                <div class="sl-kart-govde sl-bos" th:if="${siradakiMac == null}">Planlanmış maç yok.</div>
+                <a class="sl-siradaki" th:if="${siradakiMac != null}" th:with="m=${siradakiMac}"
+                   th:href="@{/mac/{id}(id=${m.matchId})}" title="Maç detayı">
+                    <span class="sl-tur-mac sl-skorbord">
+                        <span class="sl-takim-ev" th:text="${m.evTakim}">Ev</span>
+                        <span class="sl-skor">vs</span>
+                        <span class="sl-takim-dep" th:text="${m.depTakim}">Deplasman</span>
+                        <span class="sl-mac-bilgi">
+                            <span><i class="bi bi-calendar-event"></i> <span th:text="${#temporals.format(m.matchDate, 'dd.MM.yyyy')}">12.12.2026</span></span>
+                            <span><i class="bi bi-clock"></i> <span th:text="${#temporals.format(m.matchTime, 'HH:mm')}">14:00</span></span>
+                            <span><i class="bi bi-geo-alt"></i> <span th:text="${m.saha}">Saha</span></span>
+                            <span th:text="|Tur ${m.roundNo}|">Tur 6</span>
+                            <span class="sl-durum-rozeti sl-basvuru-beklemede" th:if="${m.gecikti}"><i class="bi bi-hourglass-split"></i> Sonuç bekleniyor</span>
+                        </span>
+                    </span>
+                </a>
+            </section>
+        </div>
+        <!-- Son sonuçlar: son 4 OYNANDI maç (StandingRepository.sonSonuclar) -->
+        <div class="col-lg-7">
+            <section class="sl-kart h-100" id="sonSonuclar">
+                <div class="sl-kart-baslik"><h2><i class="bi bi-display"></i> Son sonuçlar</h2></div>
+                <div class="sl-kart-govde sl-bos" th:if="${#lists.isEmpty(sonSonuclar)}">Henüz oynanmış maç yok.</div>
+                <div class="sl-skorbord-serit" th:unless="${#lists.isEmpty(sonSonuclar)}">
+                    <th:block th:each="m : ${sonSonuclar}"><a th:replace="~{fragments/bilesenler :: skorbordKarti(${m})}"></a></th:block>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <section class="sl-kart" th:with="macOynandi=${!#lists.isEmpty(standings) and standings[0].played > 0}">
+        <div class="sl-kart-baslik">
+            <h2><i class="bi bi-list-ol"></i> Puan Durumu</h2>
+            <a sec:authorize="hasRole('ADMIN')" th:href="@{/takimlar/yeni}" class="btn btn-sm btn-sl-ana text-nowrap">
+                <i class="bi bi-plus-lg"></i> Yeni Takım
+            </a>
         </div>
 
         <div class="table-responsive">
@@ -53,7 +97,7 @@
                 <tr>
                     <th scope="col" class="sl-sira">#</th>
                     <th scope="col" class="sl-metin">Takım</th>
-                    <th scope="col" class="sl-metin d-none d-md-table-cell">Fakülte / Bölüm</th>
+                    <th scope="col" class="sl-metin d-none d-lg-table-cell">Fakülte / Bölüm</th>
                     <th scope="col" class="sl-sayi" title="Oynanan">O</th>
                     <th scope="col" class="sl-sayi" title="Galibiyet">G</th>
                     <th scope="col" class="sl-sayi" title="Beraberlik">B</th>
@@ -62,11 +106,12 @@
                     <th scope="col" class="sl-sayi" title="Yenilen">YG</th>
                     <th scope="col" class="sl-sayi sl-kolon-av" title="Averaj">Av</th>
                     <th scope="col" class="sl-sayi sl-kolon-puan" title="Puan">P</th>
+                    <th scope="col" class="sl-metin sl-kolon-form d-none d-sm-table-cell" title="Son 5 maç (en yeni sağda)">Form</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(standings)}">
-                    <td colspan="11" class="sl-bos">Bu turnuvada onaylanmış takım yok.</td>
+                    <td colspan="12" class="sl-bos">Bu turnuvada onaylanmış takım yok.</td>
                 </tr>
                 <!-- Lider ve küme düşme vurgusu yalnızca maç oynanmışsa; düşme bölgesi en az 3 takımda -->
                 <tr th:each="s, iter : ${standings}"
@@ -76,7 +121,7 @@
                         <span th:text="${s.teamName}">Takım</span>
                         <span class="badge sl-rozet-lider ms-1" th:if="${macOynandi and iter.first}">Lider</span>
                     </td>
-                    <td class="sl-metin sl-alt-metin d-none d-md-table-cell" th:text="${s.facultyOrCity}">Fakülte</td>
+                    <td class="sl-metin sl-alt-metin d-none d-lg-table-cell" th:text="${s.facultyOrCity}">Fakülte</td>
                     <td class="sl-sayi" th:text="${s.played}">0</td>
                     <td class="sl-sayi" th:text="${s.won}">0</td>
                     <td class="sl-sayi" th:text="${s.drawn}">0</td>
@@ -87,6 +132,9 @@
                         th:classappend="${s.goalDifference > 0} ? 'sl-av-arti' : (${s.goalDifference < 0} ? 'sl-av-eksi' : '')"
                         th:text="${s.goalDifference > 0} ? '+' + ${s.goalDifference} : ${s.goalDifference}">0</td>
                     <td class="sl-sayi sl-kolon-puan" th:text="${s.points}">0</td>
+                    <td class="sl-metin sl-kolon-form d-none d-sm-table-cell">
+                        <th:block th:replace="~{fragments/bilesenler :: formRozetleri(${formlar[s.teamId]})}"></th:block>
+                    </td>
                 </tr>
                 </tbody>
             </table>
@@ -95,9 +143,11 @@
         <div class="sl-kart-alt sl-lejant" th:if="${macOynandi}">
             <span><span class="sl-lejant-kutu sl-isaret-lider"></span>Lider</span>
             <span th:if="${#lists.size(standings) >= 3}"><span class="sl-lejant-kutu sl-isaret-dusme"></span>Küme düşme bölgesi</span>
+            <span class="d-none d-sm-inline"><span class="sl-form-rozet sl-form-G">G</span><span class="sl-form-rozet sl-form-B">B</span><span class="sl-form-rozet sl-form-M">M</span> son 5 maç</span>
             <span>O: oynanan · G/B/M: galibiyet/beraberlik/mağlubiyet · AG/YG: atılan/yenilen · Av: averaj · P: puan</span>
         </div>
     </section>
+    </th:block>
 </main>
 </body>
 </html>

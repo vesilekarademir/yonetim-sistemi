@@ -1,5 +1,6 @@
 package com.sporligi.yonetimsistemi.service;
 
+import com.sporligi.yonetimsistemi.dto.MacKarti;
 import com.sporligi.yonetimsistemi.dto.PuanSatiri;
 import com.sporligi.yonetimsistemi.entity.Tournament;
 import com.sporligi.yonetimsistemi.repository.StandingRepository;
@@ -28,6 +29,14 @@ public class StandingService {
 
     public List<PuanSatiri> puanDurumu(Long turnuvaId) {
         return standingRepository.puanDurumu(turnuvaId);
+    }
+
+    public Optional<MacKarti> siradakiMac(Long turnuvaId, LocalDate bugun) {
+        return standingRepository.siradakiMac(turnuvaId, bugun);
+    }
+
+    public List<MacKarti> sonSonuclar(Long turnuvaId) {
+        return standingRepository.sonSonuclar(turnuvaId);
     }
 
     /**

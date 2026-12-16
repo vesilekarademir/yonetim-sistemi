@@ -2,37 +2,50 @@
  * Amatör Spor Ligi – ortak tema ve bileşenler.
  * Kural (CLAUDE.md): Her sayfa ortak layout'u ve buradaki bileşenleri kullanır; sayfaya özel stil yazılmaz.
  *
- * Renkler iki CSS değişkeninden türetilir:
- *   --sl-ana   : ana renk (lacivert)  – navbar, başlıklar, tablo başlığı, birincil buton
- *   --sl-vurgu : vurgu rengi (kehribar) – aktif menü, puan kolonu, lider işareti, odak çerçevesi
+ * Renkler (futbol teması, v1.1) aşağıdaki CSS değişkenlerinden türetilir:
+ *   --sl-koyu  : koyu çim yeşili – navbar, footer, başlıklar, tablo başlığı
+ *   --sl-ana   : saha yeşili – düğmeler, bağlantılar
+ *   --sl-vurgu : sarı kart sarısı – aktif menü çizgisi, skor, P sütunu, lider işareti
+ *   --sl-skorbord : skorbord koyusu – skor kutuları
  */
 
 :root {
-    --sl-ana: #14213d;
-    --sl-vurgu: #fca311;
+    /* Futbol teması (v1.1). Kontrast oranları beyaz zemine göre (WCAG AA metin ≥ 4,5:1). */
+    --sl-koyu: #0b3d2e;        /* koyu çim yeşili: navbar, footer, başlıklar, tablo başlığı (12,4:1) */
+    --sl-ana: #15803d;         /* saha yeşili: düğmeler, bağlantılar (5,0:1) */
+    --sl-ana-koyu: #166534;    /* düğme hover (7,1:1) */
+    --sl-ana-acik: #166534;    /* bağlantı hover */
+    --sl-cim-acik: #dcfce7;    /* açık çim tonu: dokular, soluk zeminler */
+    --sl-vurgu: #facc15;       /* sarı kart sarısı: aktif menü, skor, P sütunu (yalnızca koyu zemin/metinle) */
+    --sl-skorbord: #111827;    /* skorbord koyusu */
+    --sl-spor-vurgu: var(--sl-vurgu);  /* hero'da spora göre değişir (basketbol turuncu, voleybol mavi) */
 
-    --sl-ana-acik: #24396a;
-    --sl-ana-soluk: rgba(20, 33, 61, 0.06);
-    --sl-vurgu-soluk: #fff4dc;
-    --sl-zemin: #f4f6fa;
+    --sl-ana-soluk: rgba(11, 61, 46, 0.06);
+    --sl-vurgu-soluk: #fef9c3;
+    --sl-zemin: #f3f7f4;
     --sl-yuzey: #ffffff;
-    --sl-metin: #1b1f2a;
-    --sl-metin-soluk: #6b7385;
-    --sl-cizgi: #e3e7ef;
-    --sl-basari: #198754;
-    --sl-basari-soluk: #e8f5ee;
-    --sl-tehlike: #c0392b;
+    --sl-metin: #17211c;
+    --sl-metin-soluk: #5b6660;  /* 5,9:1 */
+    --sl-cizgi: #dfe8e2;
+    --sl-basari: #15803d;
+    --sl-basari-soluk: #e7f6ec;
+    --sl-tehlike: #b91c1c;
     --sl-tehlike-soluk: #fdecea;
     --sl-radius: 0.75rem;
-    --sl-golge: 0 1px 2px rgba(20, 33, 61, 0.06), 0 4px 16px rgba(20, 33, 61, 0.06);
+    --sl-golge: 0 1px 2px rgba(11, 61, 46, 0.06), 0 4px 16px rgba(11, 61, 46, 0.07);
+    --sl-baslik-font: "Oswald", "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --sl-govde-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
     /* Bootstrap'in ana rengi de temaya uysun (bağlantılar, .text-primary vb.) */
     --bs-primary: var(--sl-ana);
-    --bs-primary-rgb: 20, 33, 61;
-    --bs-link-color: var(--sl-ana-acik);
-    --bs-link-hover-color: var(--sl-ana);
+    --bs-primary-rgb: 21, 128, 61;
+    --bs-link-color: var(--sl-ana);
+    --bs-link-color-rgb: 21, 128, 61;
+    --bs-link-hover-color: var(--sl-ana-koyu);
+    --bs-link-hover-color-rgb: 22, 101, 52;
     --bs-body-color: var(--sl-metin);
     --bs-body-bg: var(--sl-zemin);
+    --bs-body-font-family: var(--sl-govde-font);
 }
 
 /* ------------------------------------------------------------------ sayfa iskeleti */
@@ -51,14 +64,25 @@ body.sl-body {
 /* ------------------------------------------------------------------ navbar */
 
 .sl-navbar {
-    background: var(--sl-ana);
-    border-bottom: 3px solid var(--sl-vurgu);
+    background: var(--sl-koyu);
+    border-bottom: 3px solid var(--sl-ana);
 }
 
 .sl-navbar .navbar-brand {
     color: #fff;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-family: var(--sl-baslik-font);
+    font-weight: 600;
+    font-size: 1.3rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.sl-navbar .navbar-brand .sl-logo {
+    color: var(--sl-koyu);
+    flex-shrink: 0;
 }
 
 .sl-navbar .navbar-brand .bi {
@@ -77,10 +101,13 @@ body.sl-body {
     background: rgba(255, 255, 255, 0.08);
 }
 
+/* Aktif menü öğesi: altında sarı kart sarısı çizgi */
 .sl-navbar .nav-link.active {
-    color: var(--sl-ana);
-    background: var(--sl-vurgu);
+    color: #fff;
+    background: transparent;
     font-weight: 600;
+    box-shadow: inset 0 -3px 0 var(--sl-vurgu);
+    border-radius: 0.5rem 0.5rem 0 0;
 }
 
 .sl-navbar .nav-link.disabled {
@@ -104,7 +131,7 @@ body.sl-body {
 .sl-sayfa-baslik h1 {
     font-size: 1.6rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin: 0;
 }
 
@@ -134,7 +161,7 @@ body.sl-body {
 .sl-kart-baslik h2 {
     font-size: 1.2rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin: 0;
 }
 
@@ -162,9 +189,9 @@ body.sl-body {
     border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 600;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     background: var(--sl-vurgu-soluk);
-    border: 1px solid rgba(252, 163, 17, 0.45);
+    border: 1px solid rgba(21, 128, 61, 0.35);
 }
 
 .sl-bos {
@@ -187,7 +214,7 @@ body.sl-body {
 .sl-kart-link:focus-visible {
     color: inherit;
     border-color: var(--sl-vurgu);
-    box-shadow: 0 6px 20px rgba(20, 33, 61, 0.12);
+    box-shadow: 0 6px 20px rgba(11, 61, 46, 0.14);
     transform: translateY(-2px);
 }
 
@@ -198,14 +225,14 @@ body.sl-body {
 .sl-turnuva-ad {
     font-size: 1.15rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin: 0.25rem 0 0.35rem;
 }
 
 .sl-detay-baslik {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin: 0.15rem 0 0.25rem;
 }
 
@@ -311,8 +338,8 @@ body.sl-body {
 }
 
 .sl-filtre a.active {
-    background: var(--sl-ana);
-    border-color: var(--sl-ana);
+    background: var(--sl-koyu);
+    border-color: var(--sl-koyu);
     color: #fff;
 }
 
@@ -350,7 +377,7 @@ body.sl-body {
     padding: 0.6rem 0.9rem;
     border-radius: 0.5rem;
     background: var(--sl-ana-soluk);
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     font-size: 0.9rem;
 }
 
@@ -369,7 +396,7 @@ body.sl-body {
 .sl-mini-deger {
     font-size: 1.15rem;
     font-weight: 800;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     font-variant-numeric: tabular-nums;
 }
 
@@ -391,7 +418,7 @@ body.sl-body {
 }
 
 .sl-tablo thead th {
-    background: var(--sl-ana);
+    background: var(--sl-koyu);
     color: #fff;
     font-size: 0.78rem;
     font-weight: 600;
@@ -444,23 +471,23 @@ body.sl-body {
 
 .sl-tablo thead th.sl-kolon-puan {
     background: var(--sl-vurgu);
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
 }
 
 .sl-tablo td.sl-kolon-puan {
     font-weight: 800;
     font-size: 1.1rem;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     background: var(--sl-vurgu-soluk);
 }
 
 .sl-tablo tr.sl-lider > td {
-    background: var(--sl-vurgu-soluk);
+    background: var(--sl-basari-soluk);
 }
 
 .sl-tablo tr.sl-lider > td:first-child {
-    box-shadow: inset 4px 0 0 var(--sl-vurgu);
-    color: var(--sl-ana);
+    box-shadow: inset 4px 0 0 var(--sl-ana);
+    color: var(--sl-koyu);
 }
 
 .sl-tablo tr.sl-dusme > td {
@@ -473,8 +500,8 @@ body.sl-body {
 }
 
 .sl-rozet-lider {
-    background: var(--sl-vurgu);
-    color: var(--sl-ana);
+    background: var(--sl-ana);
+    color: #fff;
     font-size: 0.65rem;
     vertical-align: middle;
 }
@@ -496,7 +523,7 @@ body.sl-body {
 }
 
 .sl-lejant-kutu.sl-isaret-lider {
-    background: var(--sl-vurgu);
+    background: var(--sl-ana);
 }
 
 .sl-lejant-kutu.sl-isaret-dusme {
@@ -507,7 +534,7 @@ body.sl-body {
 
 .sl-form .form-label {
     font-weight: 600;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     font-size: 0.9rem;
 }
 
@@ -522,7 +549,7 @@ body.sl-body {
 .sl-form .form-select:focus,
 .sl-secim:focus {
     border-color: var(--sl-vurgu);
-    box-shadow: 0 0 0 0.2rem rgba(252, 163, 17, 0.25);
+    box-shadow: 0 0 0 0.2rem rgba(21, 128, 61, 0.25);
 }
 
 .sl-form-butonlar {
@@ -541,23 +568,23 @@ body.sl-body {
     --bs-btn-bg: var(--sl-ana);
     --bs-btn-border-color: var(--sl-ana);
     --bs-btn-hover-color: #fff;
-    --bs-btn-hover-bg: var(--sl-ana-acik);
-    --bs-btn-hover-border-color: var(--sl-ana-acik);
-    --bs-btn-active-bg: var(--sl-ana-acik);
-    --bs-btn-active-border-color: var(--sl-ana-acik);
-    --bs-btn-focus-shadow-rgb: 20, 33, 61;
+    --bs-btn-hover-bg: var(--sl-ana-koyu);
+    --bs-btn-hover-border-color: var(--sl-ana-koyu);
+    --bs-btn-active-bg: var(--sl-ana-koyu);
+    --bs-btn-active-border-color: var(--sl-ana-koyu);
+    --bs-btn-focus-shadow-rgb: 21, 128, 61;
 }
 
 .btn-sl-vurgu {
-    --bs-btn-color: var(--sl-ana);
+    --bs-btn-color: var(--sl-koyu);
     --bs-btn-bg: var(--sl-vurgu);
     --bs-btn-border-color: var(--sl-vurgu);
-    --bs-btn-hover-color: var(--sl-ana);
-    --bs-btn-hover-bg: #ffb534;
-    --bs-btn-hover-border-color: #ffb534;
-    --bs-btn-active-bg: #e8930c;
-    --bs-btn-active-border-color: #e8930c;
-    --bs-btn-focus-shadow-rgb: 252, 163, 17;
+    --bs-btn-hover-color: var(--sl-koyu);
+    --bs-btn-hover-bg: #fde047;
+    --bs-btn-hover-border-color: #fde047;
+    --bs-btn-active-bg: #eab308;
+    --bs-btn-active-border-color: #eab308;
+    --bs-btn-focus-shadow-rgb: 250, 204, 21;
     font-weight: 600;
 }
 
@@ -608,7 +635,7 @@ body.sl-body {
 .sl-hata h1 {
     font-size: 1.5rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin: 0.75rem 0 0.5rem;
 }
 
@@ -621,11 +648,23 @@ body.sl-body {
 .sl-footer {
     flex-shrink: 0;
     margin-top: 2rem;
-    padding: 1rem 0;
-    background: var(--sl-yuzey);
-    border-top: 1px solid var(--sl-cizgi);
-    color: var(--sl-metin-soluk);
+    padding: 1.1rem 0;
+    background: var(--sl-koyu);
+    border-top: 3px solid var(--sl-ana);
+    color: rgba(255, 255, 255, 0.82);
     font-size: 0.85rem;
+}
+
+.sl-footer-marka {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sl-footer .sl-logo {
+    color: var(--sl-koyu);
+    width: 20px;
+    height: 20px;
 }
 
 /* ------------------------------------------------------------------ mobil */
@@ -759,7 +798,7 @@ body.sl-body {
     min-width: 3.25rem;
     text-align: center;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     font-variant-numeric: tabular-nums;
 }
 
@@ -871,7 +910,7 @@ body.sl-body {
 
 .sl-slot-liste strong {
     min-width: 3rem;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     font-variant-numeric: tabular-nums;
 }
 
@@ -899,7 +938,7 @@ body.sl-body {
 .sl-skor-link:hover,
 .sl-skor-link:focus-visible {
     background: var(--sl-cizgi);
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
 }
 
 /* Maç detayındaki büyük skor satırı */
@@ -921,7 +960,7 @@ body.sl-body {
 .sl-alt-baslik {
     font-size: 1rem;
     font-weight: 700;
-    color: var(--sl-ana);
+    color: var(--sl-koyu);
     margin-bottom: 0.4rem;
 }
 
@@ -963,7 +1002,7 @@ body.sl-body {
 }
 
 .sl-form-B {
-    background: #8a93a6;
+    background: #6b7280;
 }
 
 .sl-form-M {
@@ -1026,12 +1065,12 @@ body.sl-body {
 
 .sl-spark-nokta:hover {
     fill: var(--sl-vurgu);
-    stroke: var(--sl-ana);
+    stroke: var(--sl-koyu);
 }
 
 .sl-spark-son {
     fill: var(--sl-vurgu);
-    stroke: var(--sl-ana);
+    stroke: var(--sl-koyu);
 }
 
 .sl-spark-ortalama {
@@ -1135,8 +1174,8 @@ body.sl-body {
 .sl-navbar .nav-link { white-space: nowrap; }
 .sl-oturum-kullanici { display: inline-flex; align-items: center; gap: .35rem; }
 .sl-rol-rozeti { font-weight: 600; letter-spacing: .02em; }
-.sl-rol-admin { background: var(--sl-vurgu); color: var(--sl-ana); }
-.sl-rol-hakem { background: #e9ecef; color: var(--sl-ana); }
+.sl-rol-admin { background: var(--sl-vurgu); color: var(--sl-koyu); }
+.sl-rol-hakem { background: #e9ecef; color: var(--sl-koyu); }
 /* 1200–1399 px: menü + oturum menüsü tek satıra sığsın diye ana menüde yalnızca metin */
 @media (min-width: 1200px) and (max-width: 1399.98px) {
     .sl-navbar #slMenu > ul:first-child .nav-link .bi { display: none; }
@@ -1150,4 +1189,413 @@ body.sl-body {
     background: var(--bs-body-bg, #fff);
     box-shadow: 1px 0 0 var(--bs-border-color, #dee2e6);
 }
-.sl-takvim thead .sl-takvim-saat { background: var(--sl-ana); }
+.sl-takvim thead .sl-takvim-saat { background: var(--sl-koyu); }
+
+/* ================================================================== futbol teması (v1.1) */
+
+/* Gövde: Inter; zeminde çok hafif çim şeritleri (açık çim tonu, okunabilirliği etkilemez) */
+body.sl-body {
+    font-family: var(--sl-govde-font);
+    background:
+        repeating-linear-gradient(90deg, rgba(220, 252, 231, 0.45) 0 120px, transparent 120px 240px),
+        var(--sl-zemin);
+}
+
+/* Başlıklar: sportif, dar yazı tipi */
+.sl-sayfa-baslik h1,
+.sl-kart-baslik h2,
+.sl-kart-baslik h3,
+.sl-hata h1,
+.sl-detay-baslik h1,
+.sl-hero h1 {
+    font-family: var(--sl-baslik-font);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.sl-sayfa-baslik h1 {
+    font-size: 1.85rem;
+    text-transform: uppercase;
+}
+
+.sl-kart-baslik h2 {
+    font-size: 1.25rem;
+}
+
+/* Kartlar: ince saha yeşili üst kenarlık */
+.sl-kart {
+    border-top: 3px solid var(--sl-ana);
+}
+
+.sl-kart-baslik h2 .bi,
+.sl-kart-baslik h3 .bi {
+    color: var(--sl-ana);
+}
+
+/* Düğmeler: saha yeşili, hover'da koyulaşır; Bootstrap primary de aynı */
+.btn-primary,
+.btn-success {
+    --bs-btn-bg: var(--sl-ana);
+    --bs-btn-border-color: var(--sl-ana);
+    --bs-btn-hover-bg: var(--sl-ana-koyu);
+    --bs-btn-hover-border-color: var(--sl-ana-koyu);
+    --bs-btn-active-bg: var(--sl-koyu);
+    --bs-btn-active-border-color: var(--sl-koyu);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--sl-ana);
+    --bs-btn-border-color: var(--sl-ana);
+    --bs-btn-hover-bg: var(--sl-ana);
+    --bs-btn-hover-border-color: var(--sl-ana);
+    --bs-btn-active-bg: var(--sl-ana-koyu);
+}
+
+.progress-bar,
+.sl-ilerleme .progress-bar {
+    background: var(--sl-ana);
+}
+
+.sl-rol-admin {
+    background: var(--sl-vurgu);
+    color: var(--sl-skorbord);
+}
+
+/* ------------------------------------------------------------------ hero (ana sayfa) */
+
+/* Çim şeritleri (repeating-linear-gradient) + SVG saha çizgileri + koyu yarı saydam katman */
+.sl-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--sl-radius);
+    margin-bottom: 1rem;
+    min-height: 15rem;
+    display: flex;
+    align-items: flex-end;
+    color: #fff;
+    background:
+        repeating-linear-gradient(90deg, #1b7a3e 0 9%, #166c36 9% 18%);
+    box-shadow: var(--sl-golge);
+}
+
+/* static/img/stadyum.jpg varsa (StandingController kontrol eder) fotoğraf, yoksa yukarıdaki desen */
+.sl-hero.sl-hero-foto {
+    background: #14532d url("../img/stadyum.jpg") center / cover no-repeat;
+}
+
+.sl-hero-saha {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0.55;
+}
+
+.sl-hero-foto .sl-hero-saha {
+    display: none;
+}
+
+/* Koyu katman: alttan yukarı koyulaşır; beyaz metin her zaman ≥ 7:1 kontrastta kalır */
+.sl-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(5, 30, 22, 0.45) 0%, rgba(5, 30, 22, 0.82) 70%);
+}
+
+.sl-hero-icerik {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    padding: 1.75rem 1.75rem 1.5rem;
+    border-left: 6px solid var(--sl-spor-vurgu);
+}
+
+.sl-hero-ust {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.sl-hero-etiket {
+    font-family: var(--sl-baslik-font);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.85rem;
+    color: var(--sl-spor-vurgu);
+}
+
+.sl-hero h1 {
+    font-size: clamp(1.7rem, 4vw, 2.75rem);
+    text-transform: uppercase;
+    margin: 0;
+    line-height: 1.1;
+}
+
+.sl-hero-baslik {
+    color: #fff;
+    text-decoration: none;
+}
+
+.sl-hero-baslik:hover,
+.sl-hero-baslik:focus-visible {
+    color: #fff;
+    text-decoration: underline;
+    text-decoration-color: var(--sl-spor-vurgu);
+    text-underline-offset: 0.2em;
+}
+
+.sl-hero-aciklama {
+    margin: 0.4rem 0 1rem;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.sl-hero-secim {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    max-width: 30rem;
+}
+
+.sl-hero-secim .sl-secim {
+    flex: 1 1 14rem;
+    max-width: none;
+}
+
+.sl-hero .sl-spor-rozeti {
+    background: rgba(255, 255, 255, 0.95);
+}
+
+/* Spora göre vurgu: ana tema yeşil kalır, yalnızca hero vurgusu değişir */
+.sl-spor-BASKETBOL { --sl-spor-vurgu: #fb923c; }
+.sl-spor-VOLEYBOL { --sl-spor-vurgu: #60a5fa; }
+
+/* ------------------------------------------------------------------ skorbord */
+
+/* Maç kartlarında (fikstür, maç detayı, sıradaki maç) skor: koyu kutu, sarı, eş genişlikli rakamlar */
+.sl-skor {
+    display: inline-block;
+    min-width: 3.75rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 0.4rem;
+    background: var(--sl-skorbord);
+    color: var(--sl-vurgu);
+    font-family: var(--sl-baslik-font);
+    font-weight: 600;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+}
+
+a.sl-skor-link:hover,
+a.sl-skor-link:focus-visible {
+    background: var(--sl-koyu);
+    color: var(--sl-vurgu);
+}
+
+.sl-tur-mac-iptal .sl-skor {
+    background: var(--sl-cizgi);
+    color: var(--sl-metin-soluk);
+}
+
+.sl-skorbord .sl-takim-ev,
+.sl-skorbord .sl-takim-dep {
+    font-family: var(--sl-baslik-font);
+    font-weight: 500;
+    font-size: 1.3rem;
+    text-transform: uppercase;
+    color: var(--sl-koyu);
+}
+
+.sl-skorbord .sl-skor {
+    font-size: 2rem;
+    min-width: 6.5rem;
+    padding: 0.25rem 0.9rem;
+    box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+
+.sl-skorbord .sl-mac-bilgi {
+    font-size: 0.85rem;
+    margin-top: 0.35rem;
+}
+
+/* Ana sayfa: sıradaki maç kartının tamamı maç detayına bağlanır */
+.sl-siradaki {
+    display: block;
+    padding: 1.25rem 0.5rem;
+    color: inherit;
+    text-decoration: none;
+    background:
+        repeating-linear-gradient(90deg, rgba(220, 252, 231, 0.7) 0 12.5%, rgba(220, 252, 231, 0.35) 12.5% 25%);
+}
+
+.sl-siradaki:hover,
+.sl-siradaki:focus-visible {
+    background-color: var(--sl-cim-acik);
+}
+
+.sl-siradaki .sl-tur-mac {
+    border-bottom: 0;
+}
+
+/* Ana sayfa: son sonuçlar şeridi (skorbord kartları) */
+.sl-skorbord-serit {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+}
+
+.sl-skorbord-kart {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.6rem 0.75rem 0.65rem;
+    border-radius: 0.6rem;
+    background: var(--sl-skorbord);
+    color: #e5e7eb;
+    text-decoration: none;
+    border-bottom: 3px solid var(--sl-ana);
+    transition: transform 0.12s ease;
+}
+
+.sl-skorbord-kart:hover,
+.sl-skorbord-kart:focus-visible {
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.sl-skorbord-ust,
+.sl-skorbord-alt {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    color: #9ca3af;  /* skorbord zemininde 7,3:1 */
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.sl-skorbord-alt {
+    justify-content: flex-start;
+    gap: 0.25rem;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.sl-skorbord-satir {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.sl-skorbord-takim {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.sl-skorbord-rakam {
+    flex-shrink: 0;
+    min-width: 2rem;
+    text-align: center;
+    font-family: var(--sl-baslik-font);
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 0.25rem;
+}
+
+.sl-skorbord-satir.sl-kazanan .sl-skorbord-takim {
+    color: #fff;
+    font-weight: 700;
+}
+
+.sl-skorbord-satir.sl-kazanan .sl-skorbord-rakam {
+    color: var(--sl-skorbord);
+    background: var(--sl-vurgu);
+}
+
+/* ------------------------------------------------------------------ puan tablosu */
+
+.sl-tablo td.sl-kolon-puan {
+    font-family: var(--sl-baslik-font);
+    font-weight: 700;
+    font-size: 1.2rem;
+    background: var(--sl-vurgu-soluk);
+    box-shadow: inset 3px 0 0 var(--sl-vurgu);
+}
+
+.sl-tablo .sl-kolon-form {
+    white-space: nowrap;
+}
+
+.sl-tablo .sl-form-rozet,
+.sl-lejant .sl-form-rozet {
+    width: 1.35rem;
+    height: 1.35rem;
+    font-size: 0.68rem;
+    margin-right: 0.1rem;
+}
+
+/* ------------------------------------------------------------------ mobil */
+
+@media (max-width: 767.98px) {
+    .sl-hero {
+        min-height: 0;
+    }
+
+    .sl-hero-icerik {
+        padding: 1rem 1rem 1rem 0.9rem;
+        border-left-width: 4px;
+    }
+
+    .sl-hero-aciklama {
+        font-size: 0.85rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .sl-sayfa-baslik h1 {
+        font-size: 1.5rem;
+    }
+
+    .sl-skorbord .sl-takim-ev,
+    .sl-skorbord .sl-takim-dep {
+        font-size: 1rem;
+    }
+
+    .sl-skorbord .sl-skor {
+        font-size: 1.5rem;
+        min-width: 4.75rem;
+        padding: 0.2rem 0.5rem;
+    }
+
+    /* Telefonda şerit yana kayar (scroll-snap); takım adları kırpılmadan okunur */
+    .sl-skorbord-serit {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 80%;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        gap: 0.6rem;
+        padding: 0.75rem;
+    }
+
+    .sl-skorbord-kart {
+        scroll-snap-align: start;
+    }
+
+    .sl-navbar .navbar-brand {
+        font-size: 1.1rem;
+    }
+}

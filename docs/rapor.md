@@ -34,6 +34,8 @@ Uygulama, üniversite içi futbol, basketbol ve voleybol turnuvalarını baştan
 
 **Katmanlar:** `entity` (JPA) → `repository` (Spring Data, native SQL) → `service` (iş kuralları, transaction) → `controller` (Thymeleaf, Türkçe URL'ler). Arayüz ortak bir layout ve `app.css` bileşenleriyle yazıldı; 375 px mobil genişlikte bütün sayfalar kontrol edildi.
 
+**Tasarım (v1.1, futbol teması).** Koyu çim yeşili (`#0b3d2e`) navbar, footer ve tablo başlıkları; saha yeşili (`#15803d`) düğmeler; sarı kart sarısı (`#facc15`) aktif menü çizgisi, skorlar ve puan sütunu; skorbord koyusu (`#111827`) skor kutuları. Başlıklarda Oswald, gövdede Inter. Ana sayfanın üstünde CSS çim şeritleri ve SVG saha çizgilerinden oluşan bir hero alanı, altında "Sıradaki maç" ve skorbord tarzı "Son sonuçlar" kartları var. Puan tablosunda son 5 maç form rozetleri gösterilir. Logo projeye özel çizilmiş bir top ikonudur; gerçek bir kulüp veya lig tasarımı kullanılmadı. Renkler WCAG AA metin kontrastını karşılar.
+
 ---
 
 ## 2. Gereksinim karşılama tablosu
@@ -44,7 +46,7 @@ Proje tanımındaki ([proje-tanimi.md](proje-tanimi.md)) her madde:
 |---|---|---|---|
 | Turnuva oluşturma ve takımların başvuru/kayıt işlemleri | `tournaments`, `tournament_teams` | `turnuvaListesi` (LEFT JOIN + `COUNT DISTINCT FILTER`), `basvuruOzeti` (`GROUPING SETS`); `trg_tournament_teams_rules` (SL004, SL005), `uq_tournament_teams`, `ux_tournaments_name` | `/turnuvalar`, `/turnuvalar/yeni`, `/turnuvalar/{id}` |
 | Fikstür oluşturma; maçlara saha ve tarih ataması | `matches`, `venues`, `venue_sports` | `RoundRobin` (circle yöntemi), `bayGecenler` (CROSS JOIN + NOT EXISTS); `ck_matches_scheduling`, `ux_matches_venue_slot`, SL006, SL007 | `/turnuva/{id}/fikstur`, `…/mac/{id}/planla`, `…/fikstur/otomatik` |
-| Maç sonucu girişi ve puan durumunun otomatik hesaplanması | `match_results`, `player_match_stats` | `StandingRepository.puanDurumu` (VIEW + LEFT JOIN + GROUP BY + CASE puan kuralı); SL008, SL009, SL010 | `/mac/{id}/sonuc`, `/`, `/turnuva/{id}/puan-durumu` |
+| Maç sonucu girişi ve puan durumunun otomatik hesaplanması | `match_results`, `player_match_stats` | `StandingRepository.puanDurumu` (VIEW + LEFT JOIN + GROUP BY + CASE puan kuralı); SL008, SL009, SL010; ana sayfada `siradakiMac`, `sonSonuclar` (JOIN + ORDER BY + LIMIT) ve puan tablosunda `formlar` (ROW_NUMBER + string_agg) | `/mac/{id}/sonuc`, `/`, `/turnuva/{id}/puan-durumu` |
 | JOIN ve aggregate sorgularla G/B/M istatistikleri | `matches`, `match_results` | `v_takim_mac_sonuclari` VIEW; `IstatistikRepository` (FILTER, NULLIF, ROW_NUMBER, RANK, gaps-and-islands) | `/turnuva/{id}/istatistikler` |
 | Bir takımın aynı gün iki maçının olmamasını denetleyen kısıt | `matches` | `trg_matches_same_day` (SL001) + advisory lock 4242; serviste `existsByTeamAndMatchDate` | planlama ekranları (Türkçe hata) |
 | Oyuncu transferi ve kadro güncelleme | `team_players`, `players` | `ux_team_players_active_player`, `ux_team_players_active_jersey`, `ck_team_players_period`; `TransferService` (FOR UPDATE kilidi) | `/oyuncular/{id}`, `/takimlar/{id}` |
@@ -381,6 +383,7 @@ Turlar × onaylı takımlar (`CROSS JOIN`), ardından o turda ev ya da deplasman
 - **Turnuva listesi:** iki LEFT JOIN (başvuru × maç) satırları çoğalttığı için `COUNT(DISTINCT …) FILTER (WHERE …)`.
 - **Başvuru özeti:** `VALUES` listesi + LEFT JOIN + `GROUP BY GROUPING SETS ((durum), ())`. Toplam satırı da SQL'den gelir.
 - **Oyuncu sezon toplamları:** `GROUP BY ROLLUP` ile spor türüne göre ara toplamlar.
+- **Ana sayfa kartları (v1.1):** `siradakiMac` turnuvanın PLANLANDI maçlarını `ORDER BY (match_date < :bugun), match_date, match_time` ile sıralar: önce bugünden sonraki en yakın maç, yoksa tarihi geçmiş ama sonucu girilmemiş en eski maç ("Sonuç bekleniyor"). `sonSonuclar` son 4 OYNANDI maçı `match_results`, `teams` ve `venues` JOIN'leriyle getirir. Puan tablosundaki form rozetleri 13. adımdaki `formlar` sorgusunu yeniden kullanır.
 
 ---
 
@@ -408,7 +411,7 @@ Turlar × onaylı takımlar (`CROSS JOIN`), ardından o turda ev ya da deplasman
 
 | Test türü | Sayı | Çalıştığı yer |
 |---|---|---|
-| JUnit (servis, repository, MockMvc, gerçek port) | **486** | `spor_ligi_test` (PostgreSQL 17) |
+| JUnit (servis, repository, MockMvc, gerçek port) | **488** | `spor_ligi_test` (PostgreSQL 17) |
 | psql şema/kısıt/trigger senaryoları | **95** | `spor_ligi_test`; tek transaction, sonunda ROLLBACK |
 
 JUnit testlerinin dağılımı (36 sınıf):
@@ -448,5 +451,5 @@ Proje tanımındaki sekiz temel özelliğin hepsi ve ekstra puanlık sparkline g
 
 - **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 19 CHECK, 12 UNIQUE/tekil indeks, 10 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
 - **Hesaplamalar.** Puan tablosu ve bütün istatistikler tek SQL sorgularıyla hesaplanıyor. JOIN, GROUP BY, FILTER, ROLLUP/GROUPING SETS, pencere fonksiyonları ve gaps-and-islands gibi PostgreSQL özellikleri kullanıldı. Türetilebilen hiçbir veri (puan, tur, bay) saklanmadığı için tutarsızlık oluşamıyor.
-- **Süreç.** Şema 11 Flyway migration'ıyla adım adım büyüdü. Her adım kendi testleriyle kapandı; son durumda 486 JUnit ve 95 psql testinin hepsi gerçek PostgreSQL'de geçiyor.
+- **Süreç.** Şema 11 Flyway migration'ıyla adım adım büyüdü. Her adım kendi testleriyle kapandı; son durumda 488 JUnit ve 95 psql testinin hepsi gerçek PostgreSQL'de geçiyor.
 - **Öğrenilenler.** Satırlar arası kuralların CHECK ile değil trigger ile yazılması gerekti. Bu kurallar eşzamanlılıkta advisory lock olmadan güvenli değil. Çok satırlı tutarlılık kuralları ancak DEFERRABLE trigger ile kurulabildi. Hibernate'in otomatik flush'ı, hatanın servis tarafından yakalanabilmesi için yazma sırasını önemli kılıyor.

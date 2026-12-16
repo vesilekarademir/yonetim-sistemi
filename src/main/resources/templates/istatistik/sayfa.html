@@ -177,12 +177,7 @@
                 <tr th:each="s : ${seriler}" th:with="f=${formlar[s.teamId]}">
                     <td class="sl-metin fw-semibold text-nowrap" th:text="${s.teamName}">Takım</td>
                     <td class="sl-metin">
-                        <span class="sl-form-dizisi" th:if="${f != null and f.form != null}" th:attr="data-form=${f.form}">
-                            <span th:each="h : ${f.formListesi}" class="sl-form-rozet" th:classappend="|sl-form-${h}|"
-                                  th:text="${h}"
-                                  th:title="${h == 'G'} ? 'Galibiyet' : (${h == 'B'} ? 'Beraberlik' : 'Mağlubiyet')">G</span>
-                        </span>
-                        <span class="sl-aciklama" th:if="${f == null or f.form == null}">—</span>
+                        <th:block th:replace="~{fragments/bilesenler :: formRozetleri(${f})}"></th:block>
                     </td>
                     <td class="sl-sayi" th:text="${s.enUzunGalibiyet}">0</td>
                     <td class="sl-metin" th:text="${s.suankiSeriMetni}">—</td>

@@ -80,4 +80,39 @@ class StandingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Gösterilecek turnuva yok.")));
     }
+
+    @Test
+    @DisplayName("Ana sayfa: hero, sıradaki maç, son sonuçlar skorbordu ve puan tablosunda form rozetleri")
+    void anaSayfaKartlari() throws Exception {
+        long saha = jdbc.queryForObject(
+                "INSERT INTO venues (name, campus_location, capacity) VALUES ('Saha 1', 'Kampus', 100) RETURNING id", Long.class);
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (?, 'FUTBOL')", saha);
+        long oynanan = jdbc.queryForObject("""
+                INSERT INTO matches (tournament_id, home_team_id, away_team_id, venue_id, match_date, match_time, status, round_no)
+                VALUES (?, 1, 2, ?, CURRENT_DATE - 2, '14:00', 'OYNANDI', 1) RETURNING id""", Long.class, turnuvaId, saha);
+        jdbc.update("INSERT INTO match_results (match_id, home_score, away_score) VALUES (?, 3, 1)", oynanan);
+        long sonraki = jdbc.queryForObject("""
+                INSERT INTO matches (tournament_id, home_team_id, away_team_id, venue_id, match_date, match_time, status, round_no)
+                VALUES (?, 2, 1, ?, CURRENT_DATE + 3, '16:30', 'PLANLANDI', 2) RETURNING id""", Long.class, turnuvaId, saha);
+
+        String html = mvc.perform(get("/")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                .contains("sl-hero", "sl-hero-saha", "sl-spor-FUTBOL")
+                .doesNotContain("sl-hero-foto")                       // static/img/stadyum.jpg yok: CSS saha deseni
+                .contains("id=\"siradakiMac\"", "href=\"/mac/" + sonraki + "\"", "16:30", "Saha 1")
+                .doesNotContain("Sonuç bekleniyor")
+                .contains("sl-skorbord-kart", "href=\"/mac/" + oynanan + "\"", "sl-kazanan")
+                .contains("data-form=\"G\"", "data-form=\"M\"");      // Takim A kazandı, Takim B kaybetti
+    }
+
+    @Test
+    @DisplayName("Ana sayfa: maç yoksa kartlar bilgi mesajı gösterir")
+    void anaSayfaKartlariBos() throws Exception {
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Planlanmış maç yok.")))
+                .andExpect(content().string(containsString("Henüz oynanmış maç yok.")));
+    }
 }

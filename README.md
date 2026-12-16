@@ -24,15 +24,27 @@ Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı
 | 8 | Saha yönetimi; haftalık saha takvimi ve günlük doluluk | `/sahalar`, `/sahalar/{id}/takvim` |
 | Ekstra | Maç sonrası performans puanı ve oyuncunun form grafiği (sparkline) | `/oyuncular/{id}` |
 | + | Giriş ve roller (ADMIN, REFEREE), Türkçe 403/404/500 sayfaları, mobil uyumlu arayüz | `/giris`, `/kullanicilar` |
+| + | Ana sayfa: turnuva hero alanı, "Sıradaki maç" ve skorbord tarzı "Son sonuçlar" kartları | `/` |
 
 ## Ekran görüntüleri
 
 | | |
 |---|---|
-| ![Puan durumu](docs/img/puan-durumu.jpg) Puan durumu | ![Fikstür ve planlama](docs/img/fikstur-planlama.jpg) Fikstür ve planlama ilerlemesi |
-| ![Sonuç girişi](docs/img/sonuc-girisi.jpg) Sonuç ve oyuncu istatistiği girişi | ![İstatistikler](docs/img/istatistikler.jpg) G/B/M istatistikleri |
-| ![Krallar](docs/img/krallar.jpg) Bireysel sıralamalar (mini sparkline'lı) | ![Oyuncu sparkline](docs/img/oyuncu-sparkline.jpg) Oyuncu detayı: transfer çizgili form grafiği |
-| ![Saha takvimi](docs/img/saha-takvimi.jpg) Haftalık saha takvimi | ![Mobil](docs/img/mobil-fikstur.jpg) Mobil görünüm (375 px) |
+| ![Ana sayfa](docs/img/ana-sayfa.jpg) Ana sayfa: hero, sıradaki maç, son sonuçlar | ![Puan durumu](docs/img/puan-durumu.jpg) Puan durumu ve son 5 maç formu |
+| ![Fikstür](docs/img/fikstur.jpg) Fikstür: skorbord tarzı maç kartları | ![Maç detayı](docs/img/mac-detayi.jpg) Maç detayı |
+| ![İstatistikler](docs/img/istatistikler.jpg) G/B/M istatistikleri | ![Krallar](docs/img/krallar.jpg) Bireysel sıralamalar (mini sparkline'lı) |
+| ![Oyuncu sparkline](docs/img/oyuncu-sparkline.jpg) Oyuncu detayı: transfer çizgili form grafiği | ![Saha takvimi](docs/img/saha-takvimi.jpg) Haftalık saha takvimi |
+| ![Mobil](docs/img/mobil-ana-sayfa.jpg) Mobil görünüm (375 px) | |
+
+## Tasarım
+
+Futbol temalı arayüz (v1.1). Gerçek bir kulüp, lig veya marka tasarımı kullanılmadı; logo projeye özel çizilmiş basit bir top ikonudur (inline SVG).
+
+- **Renkler** (`static/css/app.css` değişkenleri): koyu çim yeşili `#0b3d2e` (navbar, footer, başlıklar, tablo başlığı), saha yeşili `#15803d` (düğmeler, bağlantılar), açık çim tonu `#dcfce7` (zemin dokuları), sarı kart sarısı `#facc15` (aktif menü çizgisi, skor, P sütunu), skorbord koyusu `#111827`. Metin kontrastı WCAG AA'yı karşılar (sarı yalnızca koyu zemin ya da koyu metinle kullanılır).
+- **Yazı tipleri:** başlıklarda Oswald, gövdede Inter (Google Fonts).
+- **Ana sayfa hero:** CSS çim şeritleri (`repeating-linear-gradient`) ve SVG saha çizgileri üzerinde koyu yarı saydam katman. `src/main/resources/static/img/stadyum.jpg` dosyası eklenirse hero onu arka plan olarak kullanır.
+- **Bileşenler:** skorbord tarzı skor kutuları (eş genişlikli rakamlar), yeşil üst kenarlıklı kartlar, puan tablosunda lider (yeşil) ve küme düşme (kırmızı) şeritleri ile son 5 maç form rozetleri. Basketbol ve voleybol turnuvalarında hero vurgusu turuncu / mavi olur.
+- Bütün stiller tek dosyada (`app.css`); ortak parçalar `fragments/layout.html` ve `fragments/bilesenler.html`. Sayfaya özel stil yok. 375 px mobil genişlikte bütün sayfalar kontrol edildi.
 
 ## Kurulum
 
@@ -88,7 +100,7 @@ Yalnızca o terminal için: `$env:DB_PASSWORD = "..."`, `$env:ADMIN_USERNAME = "
 ```powershell
 .\mvnw.cmd test
 ```
-- 486 JUnit testi gerçek PostgreSQL'de, `spor_ligi_test` veritabanında çalışır (H2 kullanılmaz). Testler veritabanı adı `_test` ile bitmiyorsa başlamaz; her test tabloları temizler.
+- 488 JUnit testi gerçek PostgreSQL'de, `spor_ligi_test` veritabanında çalışır (H2 kullanılmaz). Testler veritabanı adı `_test` ile bitmiyorsa başlamaz; her test tabloları temizler.
 - Tüm paket yaklaşık 9 dakika sürer. Tek sınıf: `.\mvnw.cmd test "-Dtest=PuanDurumuTest"`.
 - Şema, kısıt ve trigger testleri (95 senaryo; tek transaction, sonunda `ROLLBACK`):
   ```powershell

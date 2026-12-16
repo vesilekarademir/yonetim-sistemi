@@ -1,12 +1,15 @@
 package com.sporligi.yonetimsistemi.repository;
 
+import com.sporligi.yonetimsistemi.dto.MacKarti;
 import com.sporligi.yonetimsistemi.dto.PuanSatiri;
 import com.sporligi.yonetimsistemi.entity.Tournament;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Puan tablosu: tamamen veritabanında, tek bir native SQL sorgusuyla hesaplanır
@@ -54,4 +57,44 @@ public interface StandingRepository extends Repository<Tournament, Long> {
                       t.name COLLATE "tr-TR-x-icu"
             """)
     List<PuanSatiri> puanDurumu(@Param("turnuvaId") Long turnuvaId);
+
+    /**
+     * Ana sayfa "Sıradaki maç": turnuvanın en yakın PLANLANDI maçı. Önce bugün ve sonrası (en erken
+     * tarih/saat); yoksa tarihi geçmiş ama sonucu henüz girilmemiş en eski maç ("gecikti").
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT m.id AS "matchId", m.round_no AS "roundNo",
+                   ev.name AS "evTakim", dep.name AS "depTakim",
+                   CAST(NULL AS INTEGER) AS "evSkor", CAST(NULL AS INTEGER) AS "depSkor",
+                   m.match_date AS "matchDate", m.match_time AS "matchTime",
+                   v.name AS "saha", (m.match_date < :bugun) AS "gecikti"
+              FROM matches m
+              JOIN teams ev  ON ev.id  = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+              JOIN venues v  ON v.id   = m.venue_id
+             WHERE m.tournament_id = :turnuvaId
+               AND m.status = 'PLANLANDI'
+             ORDER BY (m.match_date < :bugun), m.match_date, m.match_time, m.id
+             LIMIT 1
+            """)
+    Optional<MacKarti> siradakiMac(@Param("turnuvaId") Long turnuvaId, @Param("bugun") LocalDate bugun);
+
+    /** Ana sayfa "Son sonuçlar": turnuvanın en son oynanan 4 maçı, skorlarıyla (en yeni solda). */
+    @Query(nativeQuery = true, value = """
+            SELECT m.id AS "matchId", m.round_no AS "roundNo",
+                   ev.name AS "evTakim", dep.name AS "depTakim",
+                   r.home_score AS "evSkor", r.away_score AS "depSkor",
+                   m.match_date AS "matchDate", m.match_time AS "matchTime",
+                   v.name AS "saha", FALSE AS "gecikti"
+              FROM matches m
+              JOIN match_results r ON r.match_id = m.id
+              JOIN teams ev  ON ev.id  = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+              LEFT JOIN venues v ON v.id = m.venue_id
+             WHERE m.tournament_id = :turnuvaId
+               AND m.status = 'OYNANDI'
+             ORDER BY m.match_date DESC, m.match_time DESC, m.id DESC
+             LIMIT 4
+            """)
+    List<MacKarti> sonSonuclar(@Param("turnuvaId") Long turnuvaId);
 }
