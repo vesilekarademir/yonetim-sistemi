@@ -141,4 +141,36 @@ class TakimSayfaTest {
     void bulunamadi() throws Exception {
         mvc.perform(get("/takimlar/99")).andExpect(status().isNotFound());
     }
+    @Test
+    @DisplayName("Takım sayfası (ADMIN): takımsız oyuncu kadroya eklenir, aktif oyuncu bugünün tarihiyle çıkarılır")
+    void kadroIslemleri() throws Exception {
+        jdbc.update("INSERT INTO players (first_name, last_name, student_number) VALUES ('Deniz', 'Ak', 'S3')");
+        String h = html(get("/takimlar/2"));
+        assertThat(h).contains("id=\"kadroyaOyuncuEkle\"", "Deniz Ak (S3)", "action=\"/takimlar/2/kadroya-ekle\"", "id=\"yeniOyuncuBaglantisi\"")
+                .doesNotContain("Ali Yilmaz (S1)");
+
+        mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()).param("oyuncuId", "3").param("forma", "5"))
+                .andExpect(redirectedUrl("/takimlar/2"))
+                .andExpect(flash().attribute("basari", "Deniz Ak kadroya eklendi (forma 5)."));
+        assertThat(jdbc.queryForObject("SELECT team_id FROM team_players WHERE player_id = 3 AND left_at IS NULL", Long.class)).isEqualTo(2L);
+
+        mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()))
+                .andExpect(flash().attribute("hata", "Eklenecek oyuncuyu seçin."));
+        mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()).param("oyuncuId", "3"))
+                .andExpect(redirectedUrl("/takimlar/2")).andExpect(flash().attributeExists("hata"));
+
+        assertThat(html(get("/takimlar/1"))).contains("action=\"/takimlar/1/kadrodan-cikar/1\"");
+        mvc.perform(post("/takimlar/1/kadrodan-cikar/1").with(csrf()))
+                .andExpect(redirectedUrl("/takimlar/1"))
+                .andExpect(flash().attribute("basari", "Oyuncu kadrodan çıkarıldı; takım geçmişinde görünmeye devam eder."));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM team_players WHERE player_id = 1 AND left_at IS NULL", Long.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("Takım sayfası: kadro düzenleme yalnızca yöneticiye görünür ve izinli")
+    @WithMockUser(username = "hakem", roles = "REFEREE")
+    void kadroIslemleriYetki() throws Exception {
+        assertThat(html(get("/takimlar/1"))).doesNotContain("kadroyaOyuncuEkle", "kadrodan-cikar");
+        assertThat(mvc.perform(post("/takimlar/1/kadrodan-cikar/1").with(csrf())).andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
 }

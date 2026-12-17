@@ -73,6 +73,7 @@
                             <th scope="col" class="sl-sayi" title="Forma numarası">#</th>
                             <th scope="col" class="sl-metin">Oyuncu</th>
                             <th scope="col" class="sl-metin">Katılış</th>
+                            <th scope="col" class="sl-metin text-end" sec:authorize="hasRole('ADMIN')"><span class="visually-hidden">İşlem</span></th>
                         </tr>
                         </thead>
                         <tbody>
@@ -84,9 +85,42 @@
                             <td class="sl-metin"><a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a>
                                 <span th:if="${hesapliOyuncular != null and hesapliOyuncular.contains(k.playerId)}" class="badge sl-rol-rozeti sl-rol-ogrenci ms-1 sl-hesap-rozeti" title="Bu oyuncunun onaylı öğrenci hesabı var">Öğrenci hesabı</span></td>
                             <td class="sl-metin text-nowrap" th:text="${#temporals.format(k.joinedAt, 'dd.MM.yyyy')}">01.09.2026</td>
+                            <td class="sl-metin text-end" sec:authorize="hasRole('ADMIN')">
+                                <form th:action="@{/takimlar/{id}/kadrodan-cikar/{oid}(id=${takim.id},oid=${k.playerId})}" method="post" class="d-inline"
+                                      onsubmit="return confirm('Oyuncu bugünün tarihiyle kadrodan çıkarılsın mı? Takım geçmişinde kalır.')">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" th:title="|${k.oyuncu} kadrodan çıkar|">
+                                        <i class="bi bi-box-arrow-right"></i> Çıkar
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
                         </tbody>
                     </table>
+                </div>
+                <!-- Yönetici: kadroya takımsız oyuncu ekle ya da yeni oyuncu oluştur -->
+                <div sec:authorize="hasRole('ADMIN')" class="sl-kart-alt" id="kadroyaOyuncuEkle">
+                    <form th:action="@{/takimlar/{id}/kadroya-ekle(id=${takim.id})}" method="post" class="sl-form row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label for="eklenecekOyuncu" class="form-label">Kadroya oyuncu ekle</label>
+                            <select id="eklenecekOyuncu" name="oyuncuId" class="form-select" required>
+                                <option value="" th:text="${#lists.isEmpty(takimsizOyuncular)} ? 'Takımsız oyuncu yok' : 'Takımsız oyuncu seçin'">Seçin</option>
+                                <option th:each="p : ${takimsizOyuncular}" th:value="${p.id}"
+                                        th:text="|${p.firstName} ${p.lastName}${p.studentNumber != null ? ' (' + p.studentNumber + ')' : ''}|">Oyuncu</option>
+                            </select>
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label for="eklenecekForma" class="form-label">Forma</label>
+                            <input type="number" id="eklenecekForma" name="forma" class="form-control" min="0" max="99">
+                        </div>
+                        <div class="col-8 col-md-3">
+                            <label for="eklenecekTarih" class="form-label">Katılış</label>
+                            <input type="date" id="eklenecekTarih" name="tarih" class="form-control" th:value="${bugun}" th:max="${bugun}">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-sl-ana"><i class="bi bi-person-plus"></i> Ekle</button>
+                        </div>
+                    </form>
+                    <div class="sl-alt-metin mt-2">Listede yoksa önce <a th:href="@{/oyuncular/yeni}" id="yeniOyuncuBaglantisi">yeni oyuncu oluşturun</a>; başka takımdaki oyuncu için oyuncu sayfasındaki "Transfer et"i kullanın.</div>
                 </div>
             </section>
 

@@ -147,4 +147,8 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
 
     /** 24. adım: öğrenci hesabını bağlamak için öğrenci numarasıyla arama. */
     Optional<Player> findByStudentNumber(String studentNumber);
+
+    /** Takım sayfasındaki "Kadroya oyuncu ekle" listesi: şu an hiçbir takımın aktif kadrosunda olmayan oyuncular. */
+    @Query("SELECT p FROM Player p WHERE NOT EXISTS (SELECT 1 FROM TeamPlayer tp WHERE tp.player = p AND tp.leftAt IS NULL) ORDER BY p.firstName, p.lastName, p.id")
+    List<Player> takimsizOyuncular();
 }

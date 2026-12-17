@@ -1,5 +1,6 @@
 package com.sporligi.yonetimsistemi.controller;
 
+import com.sporligi.yonetimsistemi.dto.KadroForm;
 import com.sporligi.yonetimsistemi.dto.TakimForm;
 import com.sporligi.yonetimsistemi.entity.Team;
 import com.sporligi.yonetimsistemi.service.BusinessRuleException;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
+
 /**
  * Takım ekranları (14. adım): liste, detay, ekleme, düzenleme, silme.
  * Eski /takim-ekle adresi yeni forma yönlendirir. Yetki kontrolü 20. adımda (yönetim yalnızca ADMIN).
@@ -27,9 +30,17 @@ public class TakimController {
 
     private final TakimService takimService;
     private final com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService;
+    private final com.sporligi.yonetimsistemi.service.TransferService transferService;
+    private final com.sporligi.yonetimsistemi.repository.PlayerRepository playerRepository;
+    private final java.time.Clock clock;
 
     public TakimController(TakimService takimService,
-                           com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService) {
+                           com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService,
+                           com.sporligi.yonetimsistemi.service.TransferService transferService,
+                           com.sporligi.yonetimsistemi.repository.PlayerRepository playerRepository, java.time.Clock clock) {
+        this.transferService = transferService;
+        this.playerRepository = playerRepository;
+        this.clock = clock;
         this.takimService = takimService;
         this.baglantiService = baglantiService;
     }
@@ -77,6 +88,8 @@ public class TakimController {
         model.addAttribute("takim", t);
         model.addAttribute("aktifKadro", takimService.aktifKadro(id));
         model.addAttribute("hesapliOyuncular", baglantiService.hesapliOyuncular());
+        model.addAttribute("takimsizOyuncular", playerRepository.takimsizOyuncular());
+        model.addAttribute("bugun", LocalDate.now(clock));
         model.addAttribute("kadroGecmisi", takimService.kadroGecmisi(id));
         model.addAttribute("turnuvalar", takimService.turnuvalari(id));
         model.addAttribute("sonMaclar", takimService.sonMaclar(id));
@@ -125,5 +138,44 @@ public class TakimController {
 
     private static ResponseStatusException bulunamadi(Long id) {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Takım bulunamadı: " + id);
+    }
+    // ------------------------------------------------------------------ takım sayfasından kadro işlemleri (yalnızca ADMIN; bütün POST'lar ADMIN)
+
+    /** Takımsız bir oyuncuyu bu takımın kadrosuna ekler (oyuncu sayfasındaki "Kadroya ekle" ile aynı servis). */
+    @PostMapping("/takimlar/{id}/kadroya-ekle")
+    public String kadroyaEkle(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestParam(required = false) Long oyuncuId,
+                              @ModelAttribute KadroForm form, RedirectAttributes redirect) {
+        takimService.bul(id).orElseThrow(() -> bulunamadi(id));
+        try {
+            if (oyuncuId == null) {
+                throw new BusinessRuleException("Eklenecek oyuncuyu seçin.");
+            }
+            if (form.getForma() != null && (form.getForma() < 0 || form.getForma() > 99)) {
+                throw new BusinessRuleException("Forma numarası 0 ile 99 arasında olmalı.");
+            }
+            if (form.getTarih() == null) {
+                form.setTarih(LocalDate.now(clock));
+            }
+            form.setTakimId(id);
+            var kayit = transferService.kadroyaEkle(oyuncuId, form);
+            redirect.addFlashAttribute("basari", kayit.getPlayer().getFirstName() + " " + kayit.getPlayer().getLastName()
+                    + " kadroya eklendi" + (kayit.getJerseyNumber() != null ? " (forma " + kayit.getJerseyNumber() + ")." : "."));
+        } catch (BusinessRuleException e) {
+            redirect.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/takimlar/" + id;
+    }
+
+    /** Oyuncuyu bugünün tarihiyle kadrodan çıkarır (oyuncu silinmez, takım geçmişinde kalır). */
+    @PostMapping("/takimlar/{id}/kadrodan-cikar/{oyuncuId}")
+    public String kadrodanCikar(@PathVariable Long id, @PathVariable Long oyuncuId, RedirectAttributes redirect) {
+        takimService.bul(id).orElseThrow(() -> bulunamadi(id));
+        try {
+            transferService.kadrodanCikar(oyuncuId, LocalDate.now(clock));
+            redirect.addFlashAttribute("basari", "Oyuncu kadrodan çıkarıldı; takım geçmişinde görünmeye devam eder.");
+        } catch (BusinessRuleException e) {
+            redirect.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/takimlar/" + id;
     }
 }
