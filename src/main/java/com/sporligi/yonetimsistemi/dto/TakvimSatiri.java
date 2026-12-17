@@ -38,4 +38,11 @@ public interface TakvimSatiri {
     Integer getEvSkor();
 
     Integer getDepSkor();
+
+    /** Slottaki aktif randevu (22. adım); yoksa null. Bir dilimde maç ve randevu birlikte olamaz (SL011/SL012). */
+    Long getRandevuId();
+
+    String getRandevuAmac();
+
+    String getRandevuSahibi();
 }

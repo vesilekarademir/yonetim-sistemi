@@ -52,13 +52,16 @@ public class MatchService {
     private final VenueRepository venueRepository;
     private final TournamentTeamRepository tournamentTeamRepository;
     private final DbErrorTranslator dbErrorTranslator;
+    private final com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository;
 
     public MatchService(MatchRepository matchRepository,
                         TournamentRepository tournamentRepository,
                         TeamRepository teamRepository,
                         VenueRepository venueRepository,
                         TournamentTeamRepository tournamentTeamRepository,
-                        DbErrorTranslator dbErrorTranslator) {
+                        DbErrorTranslator dbErrorTranslator,
+                        com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository) {
+        this.randevuRepository = randevuRepository;
         this.matchRepository = matchRepository;
         this.tournamentRepository = tournamentRepository;
         this.teamRepository = teamRepository;
@@ -205,6 +208,10 @@ public class MatchService {
         turKuraliniDenetle(turnuva, ev, dep, mac.getRoundNo(), mac.getId());
         if (matchRepository.existsVenueSlotTaken(saha.getId(), tarih, saat, haric)) {
             throw new BusinessRuleException(DbErrorTranslator.SAHA_DOLU_MESAJ);
+        }
+        // 22. adım: saat diliminde aktif randevu varsa maç planlanamaz (DB: SL012)
+        if (randevuRepository.aktifRandevuVar(saha.getId(), tarih, saat)) {
+            throw new BusinessRuleException(DbErrorTranslator.SL012_MESAJ);
         }
     }
 

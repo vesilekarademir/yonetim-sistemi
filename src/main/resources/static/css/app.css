@@ -1155,6 +1155,46 @@ body.sl-body {
     color: var(--sl-metin);
 }
 
+/* Saha randevusu (22. adım): randevulu slot ve boş slotta "Randevu al" bağlantısı */
+.sl-takvim-randevu {
+    display: block;
+    padding: 0.3rem 0.45rem;
+    border-radius: 0.4rem;
+    border-left: 4px dashed var(--sl-vurgu);
+    background: var(--sl-vurgu-soluk);
+    font-size: 0.8rem;
+    line-height: 1.25;
+    color: var(--sl-metin);
+}
+
+.sl-takvim-randevu .sl-takvim-turnuva i {
+    color: var(--sl-ana);
+}
+
+.sl-takvim-randevu-al {
+    display: block;
+    padding: 0.2rem 0.4rem;
+    border: 1px dashed var(--sl-cizgi);
+    border-radius: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--sl-metin-soluk);
+    text-decoration: none;
+    opacity: 0.55;
+}
+
+.sl-takvim-randevu-al:hover,
+.sl-takvim-randevu-al:focus {
+    opacity: 1;
+    border-color: var(--sl-ana);
+    color: var(--sl-ana);
+    background: #fff;
+}
+
+.sl-rozet-randevu {
+    background: var(--sl-ana);
+    color: #fff;
+}
+
 .sl-takvim-mac .sl-takvim-turnuva {
     display: block;
     font-weight: 700;

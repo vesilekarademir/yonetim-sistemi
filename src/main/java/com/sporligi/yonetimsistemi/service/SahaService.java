@@ -49,10 +49,13 @@ public class SahaService {
     static final Locale TR = new Locale("tr", "TR");
 
     private final VenueRepository venueRepository;
+    private final com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository;
     private final DbErrorTranslator dbErrorTranslator;
     private final Clock clock;
 
-    public SahaService(VenueRepository venueRepository, DbErrorTranslator dbErrorTranslator, Clock clock) {
+    public SahaService(VenueRepository venueRepository, DbErrorTranslator dbErrorTranslator, Clock clock,
+                       com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository) {
+        this.randevuRepository = randevuRepository;
         this.venueRepository = venueRepository;
         this.dbErrorTranslator = dbErrorTranslator;
         this.clock = clock;
@@ -78,8 +81,12 @@ public class SahaService {
     @Transactional(readOnly = true)
     public Optional<String> silmeEngeli(Long id) {
         long n = venueRepository.macSayisi(id);
-        return n == 0 ? Optional.empty()
-                : Optional.of("Sahaya atanmış " + n + " maç (iptal edilenler dahil) olduğu için silinemez.");
+        if (n > 0) {
+            return Optional.of("Sahaya atanmış " + n + " maç (iptal edilenler dahil) olduğu için silinemez.");
+        }
+        long r = randevuRepository.sahaRandevuSayisi(id);
+        return r == 0 ? Optional.empty()
+                : Optional.of("Sahanın " + r + " randevusu (iptal edilenler dahil) olduğu için silinemez.");
     }
 
     /** Verilen günü içeren haftanın pazartesisi. */
@@ -115,6 +122,7 @@ public class SahaService {
         Map<Object, Takvim.Sutun> sutunlar = new LinkedHashMap<>();
         Set<LocalTime> saatler = new TreeSet<>();
         Map<LocalTime, Map<Object, List<TakvimSatiri>>> hucreler = new LinkedHashMap<>();
+        Map<LocalTime, Map<Object, TakvimSatiri>> randevular = new LinkedHashMap<>();
         for (TakvimSatiri s : satirlar) {
             Object anahtar = sutunAnahtari.apply(s);
             sutunlar.computeIfAbsent(anahtar, k -> sutunYap.apply(s));
@@ -124,13 +132,17 @@ public class SahaService {
             if (s.getMatchId() != null) {
                 hucre.add(s);
             }
+            if (s.getRandevuId() != null) {
+                randevular.computeIfAbsent(s.getSaat(), k -> new LinkedHashMap<>()).putIfAbsent(anahtar, s);
+            }
         }
         List<Takvim.Satir> sonuc = new ArrayList<>();
         for (LocalTime saat : saatler) {
             List<Takvim.Hucre> satir = new ArrayList<>();
             for (Map.Entry<Object, Takvim.Sutun> e : sutunlar.entrySet()) {
                 satir.add(new Takvim.Hucre(e.getValue(),
-                        hucreler.getOrDefault(saat, Map.of()).getOrDefault(e.getKey(), List.of())));
+                        hucreler.getOrDefault(saat, Map.of()).getOrDefault(e.getKey(), List.of()),
+                        randevular.getOrDefault(saat, Map.of()).get(e.getKey())));
             }
             sonuc.add(new Takvim.Satir(saat, satir));
         }

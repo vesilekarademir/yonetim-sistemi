@@ -145,7 +145,8 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
             SELECT g.gun AS "gun", s.saat AS "saat", CAST(:sahaId AS bigint) AS "sahaId", CAST(NULL AS text) AS "saha",
                    m.id AS "matchId", m.match_time AS "matchTime", m.status AS "durum",
                    t.id AS "turnuvaId", t.name AS "turnuva", t.sport_type AS "sporTuru",
-                   ev.name AS "evTakim", dep.name AS "depTakim", r.home_score AS "evSkor", r.away_score AS "depSkor"
+                   ev.name AS "evTakim", dep.name AS "depTakim", r.home_score AS "evSkor", r.away_score AS "depSkor",
+                   rv.id AS "randevuId", rv.purpose AS "randevuAmac", ru.username AS "randevuSahibi"
               FROM gunler g
              CROSS JOIN saatler s
               LEFT JOIN matches m       ON m.venue_id = :sahaId
@@ -156,6 +157,11 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
               LEFT JOIN teams ev        ON ev.id = m.home_team_id
               LEFT JOIN teams dep       ON dep.id = m.away_team_id
               LEFT JOIN match_results r ON r.match_id = m.id
+              LEFT JOIN venue_reservations rv ON rv.venue_id = :sahaId
+                                       AND rv.reservation_date = g.gun
+                                       AND rv.start_time = s.saat
+                                       AND rv.status = 'AKTIF'
+              LEFT JOIN users ru        ON ru.id = rv.user_id
              ORDER BY s.saat, g.gun, m.match_time, m.id
             """, nativeQuery = true)
     List<TakvimSatiri> haftalikTakvim(@Param("sahaId") Long sahaId, @Param("pazartesi") LocalDate pazartesi,
@@ -177,7 +183,8 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
             SELECT CAST(:tarih AS date) AS "gun", s.saat AS "saat", v.id AS "sahaId", v.name AS "saha",
                    m.id AS "matchId", m.match_time AS "matchTime", m.status AS "durum",
                    t.id AS "turnuvaId", t.name AS "turnuva", t.sport_type AS "sporTuru",
-                   ev.name AS "evTakim", dep.name AS "depTakim", r.home_score AS "evSkor", r.away_score AS "depSkor"
+                   ev.name AS "evTakim", dep.name AS "depTakim", r.home_score AS "evSkor", r.away_score AS "depSkor",
+                   rv.id AS "randevuId", rv.purpose AS "randevuAmac", ru.username AS "randevuSahibi"
               FROM venues v
              CROSS JOIN saatler s
               LEFT JOIN matches m       ON m.venue_id = v.id
@@ -188,6 +195,11 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
               LEFT JOIN teams ev        ON ev.id = m.home_team_id
               LEFT JOIN teams dep       ON dep.id = m.away_team_id
               LEFT JOIN match_results r ON r.match_id = m.id
+              LEFT JOIN venue_reservations rv ON rv.venue_id = v.id
+                                       AND rv.reservation_date = :tarih
+                                       AND rv.start_time = s.saat
+                                       AND rv.status = 'AKTIF'
+              LEFT JOIN users ru        ON ru.id = rv.user_id
              ORDER BY s.saat, v.name COLLATE "tr-TR-x-icu", v.id, m.match_time, m.id
             """, nativeQuery = true)
     List<TakvimSatiri> gunlukTakvim(@Param("tarih") LocalDate tarih,

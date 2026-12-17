@@ -98,9 +98,11 @@ class ErisimMatrisiTest {
                 Arguments.of("POST", "/kullanicilar/99/aktif"));
     }
 
-    /** REFEREE ve ADMIN: maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (12. adım). */
+    /** REFEREE ve ADMIN: maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (12. adım), saha randevusu (22. adım). */
     static Stream<Arguments> hakemVeAdmin() {
-        return Stream.of(Arguments.of("GET", "/mac/99/sonuc"), Arguments.of("POST", "/mac/99/sonuc"));
+        return Stream.of(Arguments.of("GET", "/mac/99/sonuc"), Arguments.of("POST", "/mac/99/sonuc"),
+                Arguments.of("GET", "/sahalar/99/randevu"), Arguments.of("POST", "/sahalar/99/randevu"),
+                Arguments.of("GET", "/randevular"), Arguments.of("POST", "/randevular/99/iptal"));
     }
 
     private MockHttpServletResponse istek(String yontem, String yol, RequestPostProcessor kim) throws Exception {
@@ -134,7 +136,7 @@ class ErisimMatrisiTest {
 
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("hakemVeAdmin")
-    @DisplayName("Maç sonucu: girişsiz → giriş, REFEREE ve ADMIN → erişir")
+    @DisplayName("Maç sonucu ve randevu: girişsiz → giriş, REFEREE ve ADMIN → erişir")
     void sonucGirisi(String yontem, String yol) throws Exception {
         girisIstendi(istek(yontem, yol, anonymous()));
         erisildi(istek(yontem, yol, HAKEM));

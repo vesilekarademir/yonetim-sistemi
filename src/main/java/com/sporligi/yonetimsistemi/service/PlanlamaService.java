@@ -65,9 +65,12 @@ public class PlanlamaService {
     private final TournamentRepository tournamentRepository;
     private final VenueRepository venueRepository;
     private final MatchService matchService;
+    private final com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository;
 
     public PlanlamaService(MatchRepository matchRepository, TournamentRepository tournamentRepository,
-                           VenueRepository venueRepository, MatchService matchService) {
+                           VenueRepository venueRepository, MatchService matchService,
+                           com.sporligi.yonetimsistemi.repository.VenueReservationRepository randevuRepository) {
+        this.randevuRepository = randevuRepository;
         this.matchRepository = matchRepository;
         this.tournamentRepository = tournamentRepository;
         this.venueRepository = venueRepository;
@@ -119,7 +122,15 @@ public class PlanlamaService {
                 .toList();
         Set<OtomatikPlanlayici.Slot> dolu = matchRepository.doluSlotlar(istek.baslangic(), bitis).stream()
                 .map(s -> new OtomatikPlanlayici.Slot(s.getVenueId(), s.getMatchDate(), s.getMatchTime()))
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(java.util.HashSet::new));
+        // 22. adım: aktif randevular dilimlerini (tam saat) doldurur; o dilime düşen her aday saat dolu sayılır
+        for (com.sporligi.yonetimsistemi.dto.DoluSlot r : randevuRepository.aktifDilimler(istek.baslangic(), bitis)) {
+            for (LocalTime saat : saatler) {
+                if (saat.getHour() == r.getMatchTime().getHour()) {
+                    dolu.add(new OtomatikPlanlayici.Slot(r.getVenueId(), r.getMatchDate(), saat));
+                }
+            }
+        }
         Set<OtomatikPlanlayici.TakimGunu> takimGunleri = matchRepository.takimGunleri(turnuvaId, istek.baslangic(), bitis).stream()
                 .map(t -> new OtomatikPlanlayici.TakimGunu(t.getTeamId(), t.getMatchDate()))
                 .collect(Collectors.toSet());

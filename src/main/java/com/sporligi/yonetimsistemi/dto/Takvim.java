@@ -15,11 +15,11 @@ public record Takvim(List<Sutun> sutunlar, List<Satir> satirlar) {
 
     public record Satir(LocalTime saat, List<Hucre> hucreler) {}
 
-    /** Bir slot; maclar boşsa slot boştur. */
-    public record Hucre(Sutun sutun, List<TakvimSatiri> maclar) {
+    /** Bir slot; maç ve randevu yoksa slot boştur. randevu: slottaki aktif randevu (22. adım) ya da null. */
+    public record Hucre(Sutun sutun, List<TakvimSatiri> maclar, TakvimSatiri randevu) {
 
         public boolean bos() {
-            return maclar.isEmpty();
+            return maclar.isEmpty() && randevu == null;
         }
     }
 

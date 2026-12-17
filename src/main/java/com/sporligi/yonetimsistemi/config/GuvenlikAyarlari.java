@@ -26,6 +26,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class GuvenlikAyarlari {
 
+    /** Saha randevusu adresleri (GET ve POST): giriş yapmış kullanıcı (22. adım). */
+    static final String[] RANDEVU_ADRESLERI = {"/sahalar/*/randevu", "/randevular", "/randevular/**"};
+
     /** Yalnızca ADMIN'in açabileceği form sayfaları (GET). */
     static final String[] YONETIM_FORMLARI = {
             "/takim-ekle",
@@ -44,6 +47,8 @@ public class GuvenlikAyarlari {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error", "/giris").permitAll()
                         .requestMatchers("/mac/*/sonuc").hasAnyRole("ADMIN", "REFEREE")
+                        // 22. adım: saha randevusu giriş yapmış her kullanıcıya açık (ADMIN, REFEREE)
+                        .requestMatchers(RANDEVU_ADRESLERI).hasAnyRole("ADMIN", "REFEREE")
                         .requestMatchers(YONETIM_FORMLARI).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))

@@ -127,6 +127,21 @@ class PlanlamaServiceTest extends VeritabaniTestiTemel {
         }
 
         @Test
+        @DisplayName("Aktif saha randevusunun dilimi (22. adım) atlanır; iptal edilmiş randevu dilimi tutmaz")
+        void randevuluSlotlarAtlanir() {
+            jdbc.update("INSERT INTO users (username, password, role) VALUES ('hakem1', '-', 'REFEREE')");
+            jdbc.update("""
+                    INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status, cancelled_at) VALUES
+                        (?, ?, '14:00', 'Antrenman', 1, 'AKTIF', NULL),
+                        (?, ?, '16:00', 'Iptal', 1, 'IPTAL', now())""", SAHA1, CMT, SAHA1, CMT);
+            PlanlamaService.Onizleme o = service.onizle(LIG, istek(HAFTA_SONU, "14:00, 16:00", List.of(SAHA1)));
+            assertThat(o.atamalar()).noneMatch(a -> a.tarih().equals(CMT) && a.saat().equals(LocalTime.of(14, 0)));
+            assertThat(o.atamalar()).anyMatch(a -> a.tarih().equals(CMT) && a.saat().equals(LocalTime.of(16, 0)));
+            service.kaydet(LIG, kodlar(o));
+            assertThat(taslakSayisi()).isZero();
+        }
+
+        @Test
         @DisplayName("Aynı gün kuralı (SL001): elle erken planlanmış 3. tur maçının takımları o gün tekrar oynatılmaz")
         void ayniGunKurali() {
             long tur3 = tur(3).get(0);

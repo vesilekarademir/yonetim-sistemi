@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- Randevularım (22. adım): kullanıcının randevuları; ADMIN herkesinkini görür. Gelecekteki aktif randevu iptal edilebilir. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'sahalar')}">
+<head>
+    <title th:text="${hepsi} ? 'Randevular · Amatör Spor Ligi' : 'Randevularım · Amatör Spor Ligi'">Randevularım · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1 th:text="${hepsi} ? 'Randevular' : 'Randevularım'">Randevularım</h1>
+        <p th:text="${hepsi} ? 'Bütün kullanıcıların saha randevuları. Yönetici gelecekteki her randevuyu iptal edebilir.' : 'Aldığınız saha randevuları. Başlamamış randevuyu iptal edebilirsiniz; saat yeniden boşalır.'">Randevular</p>
+    </div>
+
+    <section class="sl-kart">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|${#lists.size(randevular)} randevu|">0 randevu</h2>
+            <div class="dropdown" th:unless="${#lists.isEmpty(sahalar)}">
+                <button class="btn btn-sm btn-sl-vurgu dropdown-toggle text-nowrap" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-plus-lg"></i> Yeni randevu
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li th:each="s : ${sahalar}">
+                        <a class="dropdown-item" th:href="@{/sahalar/{id}/randevu(id=${s.id})}" th:text="${s.name}">Saha</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover sl-tablo" id="randevuListesi">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Saha ve saat</th>
+                    <th scope="col" class="sl-metin d-none d-md-table-cell">Açıklama</th>
+                    <th scope="col" class="sl-metin d-none d-sm-table-cell" th:if="${hepsi}">Kullanıcı</th>
+                    <th scope="col" class="sl-metin">Durum</th>
+                    <th scope="col" class="sl-metin text-end">İşlem</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(randevular)}">
+                    <td th:colspan="${hepsi} ? 5 : 4" class="sl-bos">Henüz randevu yok. Saha takviminde boş bir saatte "Randevu al"a tıklayın.</td>
+                </tr>
+                <tr th:each="r : ${randevular}" th:id="|randevu-${r.id}|">
+                    <td class="sl-metin">
+                        <a class="fw-semibold" th:href="@{/sahalar/{id}/takvim(id=${r.sahaId},hafta=${r.tarih})}" th:text="${r.saha}">Saha</a>
+                        <div class="sl-alt-metin"
+                             th:text="|${#temporals.format(r.tarih, 'dd.MM.yyyy EEE', new java.util.Locale('tr'))} · ${#temporals.format(r.saat, 'HH:mm')}–${#temporals.format(r.saat.plusHours(1), 'HH:mm')}|">tarih</div>
+                        <div class="sl-alt-metin d-md-none" th:text="${r.amac}">Açıklama</div>
+                    </td>
+                    <td class="sl-metin d-none d-md-table-cell" th:text="${r.amac}">Antrenman</td>
+                    <td class="sl-metin d-none d-sm-table-cell" th:if="${hepsi}" th:text="${r.kullanici}">hakem1</td>
+                    <td class="sl-metin"><span th:replace="~{fragments/bilesenler :: randevuDurumu(${r})}"></span></td>
+                    <td class="sl-metin text-end">
+                        <form th:if="${r.durum == 'AKTIF' and !r.gecmis}" th:action="@{/randevular/{id}/iptal(id=${r.id})}" method="post"
+                              class="d-inline" onsubmit="return confirm('Randevu iptal edilsin mi?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" title="İptal et" aria-label="Randevuyu iptal et">
+                                <i class="bi bi-x-circle"></i><span class="d-none d-lg-inline"> İptal et</span>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>

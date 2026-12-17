@@ -62,13 +62,15 @@
                     <td th:each="h : ${satir.hucreler}" th:classappend="${h.bos()} ? 'sl-takvim-bos'"
                         th:title="${h.bos()} ? 'Boş slot'">
                         <th:block th:each="m : ${h.maclar}"><a th:replace="~{fragments/bilesenler :: takvimMaci(${m})}"></a></th:block>
+                        <th:block th:if="${h.randevu != null}"><div th:replace="~{fragments/bilesenler :: takvimRandevusu(${h.randevu})}"></div></th:block>
+                        <th:block sec:authorize="isAuthenticated()" th:if="${h.bos() and h.sutun.gun.atTime(satir.saat).isAfter(simdi)}"><a th:replace="~{fragments/bilesenler :: randevuAlBaglantisi(${saha.id}, ${h.sutun.gun}, ${satir.saat})}"></a></th:block>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>
         <div class="sl-kart-alt sl-lejant">
-            <span>Maç başladığı saatin satırında görünür (14:30 → 14:00) · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · iptal edilen maçlar slotu boşaltır</span>
+            <span>Maç başladığı saatin satırında görünür (14:30 → 14:00) · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · iptal edilen maçlar ve randevular slotu boşaltır · giriş yapan kullanıcı boş saatte "Randevu al" ile sahayı ayırabilir</span>
         </div>
     </section>
 </main>

@@ -33,6 +33,11 @@ public class DbErrorTranslator {
     static final String SL008_MESAJ = "Basketbol maçı berabere bitemez.";
     static final String SL009_MESAJ = "Voleybolda skor set sayısıdır; geçerli sonuçlar 3-0, 3-1, 3-2 ve tersleridir.";
     static final String SL010_MESAJ = "Oyuncuların gol/sayı toplamı takım skoruna eşit olmalı.";
+    static final String SL011_MESAJ = "Saha bu saatte dolu: bu dilimde bir maç var.";
+    static final String SL012_MESAJ = "Saha bu saatte randevulu; maç bu saate planlanamaz.";
+    static final String RANDEVU_DOLU_MESAJ = "Saha bu saatte dolu: başka bir randevu var.";
+    static final String RANDEVU_SAAT_MESAJ = "Randevu saati 09:00 ile 21:00 arasında tam saat olmalı.";
+    static final String RANDEVU_AMAC_MESAJ = "Açıklama 3–100 karakter olmalı.";
     static final String PUAN_ADIMI_MESAJ = "Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7).";
     static final String TAKIM_ADI_MESAJ = "Bu adla bir takım zaten var.";
     static final String OGRENCI_NO_MESAJ = "Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.";
@@ -66,7 +71,10 @@ public class DbErrorTranslator {
             Map.entry("ck_team_players_period", KADRO_TARIH_MESAJ),
             Map.entry("ck_team_players_jersey", FORMA_ARALIK_MESAJ),
             Map.entry("uq_venues_name", SAHA_ADI_MESAJ),
-            Map.entry("ck_venues_capacity", SAHA_KAPASITE_MESAJ));
+            Map.entry("ck_venues_capacity", SAHA_KAPASITE_MESAJ),
+            Map.entry("ux_venue_reservations_slot", RANDEVU_DOLU_MESAJ),
+            Map.entry("ck_venue_reservations_hour", RANDEVU_SAAT_MESAJ),
+            Map.entry("ck_venue_reservations_purpose", RANDEVU_AMAC_MESAJ));
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {
@@ -89,6 +97,8 @@ public class DbErrorTranslator {
                     case "SL008": return Optional.of(new BusinessRuleException(SL008_MESAJ, error));
                     case "SL009": return Optional.of(new BusinessRuleException(SL009_MESAJ, error));
                     case "SL010": return Optional.of(new BusinessRuleException(SL010_MESAJ, error));
+                    case "SL011": return Optional.of(new BusinessRuleException(SL011_MESAJ, error));
+                    case "SL012": return Optional.of(new BusinessRuleException(SL012_MESAJ, error));
                     default:
                         if (KISIT_IHLALI.contains(state)) {
                             Optional<String> mesaj = kisitMesaji(constraintName, String.valueOf(sql.getMessage()));

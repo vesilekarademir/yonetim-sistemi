@@ -8,7 +8,7 @@ Bu rapor, geliştirme sırasında her adımda tutulan [rapor-notlari.md](rapor-n
 1. [Giriş](#1-giriş)
 2. [Gereksinim karşılama tablosu](#2-gereksinim-karşılama-tablosu)
 3. [ER diyagramı](#3-er-diyagramı)
-4. [Neden 8 yerine 11 tablo](#4-neden-8-yerine-11-tablo)
+4. [Neden 8 yerine 12 tablo](#4-neden-8-yerine-12-tablo)
 5. [Kısıtlar ve trigger'lar](#5-kısıtlar-ve-triggerlar)
 6. [Önemli SQL sorguları](#6-önemli-sql-sorguları)
 7. [Eşzamanlılık](#7-eşzamanlılık)
@@ -51,7 +51,7 @@ Proje tanımındaki ([proje-tanimi.md](proje-tanimi.md)) her madde:
 | Bir takımın aynı gün iki maçının olmamasını denetleyen kısıt | `matches` | `trg_matches_same_day` (SL001) + advisory lock 4242; serviste `existsByTeamAndMatchDate` | planlama ekranları (Türkçe hata) |
 | Oyuncu transferi ve kadro güncelleme | `team_players`, `players` | `ux_team_players_active_player`, `ux_team_players_active_jersey`, `ck_team_players_period`; `TransferService` (FOR UPDATE kilidi) | `/oyuncular/{id}`, `/takimlar/{id}` |
 | Gol/sayı kralı gibi bireysel istatistik sıralamaları | `player_match_stats`, `team_players` | `IstatistikRepository.krallar` (CTE + `string_agg` + `UNION ALL` ile üç `RANK()`) | `/turnuva/{id}/istatistikler#bireysel` |
-| Saha (venue) müsaitlik takviminin yönetilmesi | `venues`, `venue_sports`, `matches` | `generate_series` × saat dilimleri + LEFT JOIN matches; `ux_matches_venue_slot` | `/sahalar`, `/sahalar/{id}/takvim`, `/sahalar/takvim` |
+| Saha (venue) müsaitlik takviminin yönetilmesi; saha randevusu | `venues`, `venue_sports`, `matches`, `venue_reservations` | `generate_series` × saat dilimleri + LEFT JOIN matches + LEFT JOIN venue_reservations; `ux_matches_venue_slot`, `ux_venue_reservations_slot`, SL011, SL012 | `/sahalar`, `/sahalar/{id}/takvim`, `/sahalar/takvim`, `/sahalar/{id}/randevu`, `/randevular` |
 | **Ekstra:** performans puanı ve form grafiği (sparkline) | `player_match_stats` | `formNoktalari`, `formOzeti` (ROW_NUMBER + `AVG FILTER`); `ck_player_match_stats_rating_step` | `/oyuncular/{id}` (inline SVG) |
 | Şema ipucu: `users` tablosu | `users` | BCrypt, `ux_users_username_lower`, `ck_users_role` | `/giris`, `/kullanicilar` (ADMIN, REFEREE rolleri) |
 | İlişkiler: Tournament 1:N Match, Team N:N Player, Team 1:N Match (iki FK), Venue 1:N Match | hepsi | `fk_matches_tournament`, `team_players`, `fk_matches_home_team` / `fk_matches_away_team`, `fk_matches_venue` | — |
@@ -60,7 +60,7 @@ Proje tanımındaki ([proje-tanimi.md](proje-tanimi.md)) her madde:
 
 ## 3. ER diyagramı
 
-11 tablo. `v_takim_mac_sonuclari` bir VIEW olduğu için diyagramda yok.
+12 tablo. `v_takim_mac_sonuclari` bir VIEW olduğu için diyagramda yok.
 
 ```mermaid
 erDiagram
@@ -143,6 +143,17 @@ erDiagram
         int assists
         numeric rating "1-10, 0,5 adım"
     }
+    venue_reservations {
+        bigint id PK
+        bigint venue_id FK
+        date reservation_date
+        time start_time "tam saat 09-21"
+        varchar purpose
+        bigint user_id FK
+        varchar status "AKTIF | IPTAL"
+        timestamp created_at
+        timestamp cancelled_at
+    }
 
     tournaments ||--o{ matches : "1:N"
     tournaments ||--o{ tournament_teams : "başvurular"
@@ -157,17 +168,20 @@ erDiagram
     matches ||--o{ player_match_stats : "istatistikler"
     players ||--o{ player_match_stats : "oynar"
     teams ||--o{ player_match_stats : "adına"
+    venues ||--o{ venue_reservations : "randevular"
+    users ||--o{ venue_reservations : "alır"
 ```
 
 ---
 
-## 4. Neden 8 yerine 11 tablo
+## 4. Neden 8 yerine 12 tablo
 
-Proje tanımı "yaklaşık 8 tablo" öneriyor: `users`, `teams`, `players`, `team_players`, `tournaments`, `matches`, `match_results`, `venues`. Şemada bunlara ek üç tablo var. Üçü de bir N:N ilişkiyi ya da çok değerli bir özelliği taşır; 8 tabloya ancak normal formu bozarak sığarlardı.
+Proje tanımı "yaklaşık 8 tablo" öneriyor: `users`, `teams`, `players`, `team_players`, `tournaments`, `matches`, `match_results`, `venues`. Şemada bunlara ek dört tablo var. İlk üçü bir N:N ilişkiyi ya da çok değerli bir özelliği taşır; 8 tabloya ancak normal formu bozarak sığarlardı. Dördüncüsü (`venue_reservations`) sonradan eklenen saha randevusu özelliğinin kendi varlığıdır.
 
 - **`tournament_teams` (takım × turnuva).** Tanımdaki "turnuvaya başvuru/kayıt" bir N:N ilişkidir: bir takım birçok turnuvaya katılır, bir turnuvada birçok takım vardır. Başvurunun durumu, karar zamanı ve ret gerekçesi ne takıma ne turnuvaya aittir; ilişkinin kendi özellikleridir. `uq_tournament_teams` aynı başvurunun iki kez yapılmasını engeller. Puan tablosu da bu tablodaki ONAYLANDI takımlardan başlar; böylece henüz maç oynamamış takım 0'larla görünür.
 - **`player_match_stats` (oyuncu × maç).** Gol kralı ve form grafiği maç başına oyuncu verisi ister. `match_results` yalnızca takım skorunu tutar. Gol, asist ve performans puanı oyuncu ile maç arasındaki N:N ilişkinin özellikleridir.
 - **`venue_sports` (saha × spor türü).** Bir saha birden çok spora uygun olabilir (Kapalı Spor Salonu: basketbol + voleybol). `venues` tablosunda virgüllü bir sütun 1NF'i bozardı. Ayrı tablo, saha-spor uyumunun trigger'la (SL007) denetlenmesini ve JOIN ile sorgulanmasını sağlar.
+- **`venue_reservations` (saha randevusu, 22. adım).** Maç dışı kullanım (antrenman vb.) için bir sahanın bir saatlik dilimi bir kullanıcı adına ayrılır. Maç değildir: takımı, turnuvası, sonucu yoktur; bu yüzden `matches` tablosuna sahte bir durumla eklenmedi. İptal edilen randevu silinmez (IPTAL + iptal zamanı), geçmiş korunur.
 
 **Tablosu olmayanlar.** Tur, `matches.round_no` sütunudur; turun tarihleri maçlardan GROUP BY ile türetilir. Bay geçen takım, turun maçlarında yer almayan onaylı takımdır (`bayGecenler`). Puan durumu da hiçbir tabloda saklanmaz; her istekte hesaplanır. Türetilebilen veriyi ayrıca saklamak tutarsızlık riski doğururdu (ör. sonuç düzeltilince puan tablosu eski kalırdı).
 
@@ -204,6 +218,10 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | `ck_player_match_stats_rating` | player_match_stats | Puan 1–10 |
 | `ck_player_match_stats_rating_step` | player_match_stats | Puan 0,5 adımlı (`rating * 2` tam sayı) |
 | `ck_venue_sports_sport_type` | venue_sports | Üç spor türünden biri |
+| `ck_venue_reservations_status` | venue_reservations | `AKTIF` veya `IPTAL` |
+| `ck_venue_reservations_hour` | venue_reservations | Başlangıç tam saat ve 09:00–21:00 arası (takvim dilimleri) |
+| `ck_venue_reservations_purpose` | venue_reservations | Açıklama (kırpılmış) 3–100 karakter |
+| `ck_venue_reservations_cancel` | venue_reservations | İptal zamanı yalnızca ve her zaman IPTAL randevuda dolu |
 
 ### 5.2 UNIQUE kısıtları ve tekil indeksler
 
@@ -220,12 +238,13 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | `ux_team_players_active_player` | Kısmi indeks (`WHERE left_at IS NULL`): oyuncunun tek aktif takımı olur |
 | `ux_team_players_active_jersey` | Kısmi indeks: aktif kadroda forma numarası takım içinde tekil |
 | `ux_matches_venue_slot` | Kısmi indeks (`WHERE status <> 'IPTAL'`): aynı saha, tarih ve saatte tek maç |
+| `ux_venue_reservations_slot` | Kısmi indeks (`WHERE status = 'AKTIF'`): aynı saha, tarih ve saatte tek aktif randevu |
 
 Kısmi indeks, kuralın yalnızca ilgili satırlara uygulanmasını sağlar: oyuncunun geçmiş kadro kayıtları ya da iptal edilmiş maçlar tekilliği bozmaz.
 
 **Yabancı anahtarlar:** Bütün ilişkiler FK'dir. `team_players`, `match_results`, `player_match_stats`, `venue_sports` ve `tournament_teams` ana kayıtla birlikte silinir (`ON DELETE CASCADE`). Turnuva, takım ve saha silme kuralları bu yüzden serviste de denetlenir: maçı veya başvurusu olan kayıt silinmez, başvurular sessizce kaybolmaz.
 
-### 5.3 Trigger'lar (SL001–SL010)
+### 5.3 Trigger'lar (SL001–SL012)
 
 | Kod | Trigger | Migration | Ne yapar |
 |---|---|---|---|
@@ -239,6 +258,8 @@ Kısmi indeks, kuralın yalnızca ilgili satırlara uygulanmasını sağlar: oyu
 | SL008 | `trg_match_results_rules` | V8 | Basketbol maçı berabere bitemez. |
 | SL009 | `trg_match_results_rules` | V8 | Voleybol skoru set sayısıdır: yalnızca 3-0, 3-1, 3-2 ve tersleri. |
 | SL010 | `trg_player_match_stats_tutarlilik`, `trg_match_results_tutarlilik` | V9 | Futbol ve basketbolda oyuncu gol/sayı toplamı takım skoruna eşit olmalı. |
+| SL011 | `trg_venue_reservations_slot` | V12 | Aktif randevu, iptal edilmemiş bir maçın saat dilimine yazılamaz (14:30 maçı 14:00 dilimini doldurur). |
+| SL012 | `trg_matches_reservation` | V12 | İptal edilmemiş maç, aktif randevulu dilime planlanamaz (INSERT ve saha/tarih/saat/durum UPDATE'i). |
 
 **Neden CHECK değil trigger?** CHECK yalnızca aynı satıra bakabilir; UNIQUE ve EXCLUDE ise aynı sütunu satırlar arasında karşılaştırır. SL001'de bir maçın `home_team_id`'si başka bir maçın `away_team_id`'siyle karşılaştırılmalıdır. SL002–SL010 de başka tablolara (kadro, turnuvanın spor türü, saha sporları, skor) bakar. Bu kurallar ancak trigger ile yazılabilir.
 
@@ -399,6 +420,7 @@ Turlar × onaylı takımlar (`CROSS JOIN`), ardından o turda ev ya da deplasman
 |---|---|---|
 | 4242 | takım id'si | SL001 (aynı gün), SL006 (aynı tur) |
 | 4243 | turnuva id'si | başvurular (SL004), fikstür üretimi, toplu otomatik planlama kaydı |
+| 4244 | saha id'si | SL011 ve SL012: aynı dilime aynı anda yazılan maç ve randevu birbirini görür |
 
 - **Deadlock önlemi:** Bir maç iki takımı kilitler; her zaman önce küçük id kilitlenir (`LEAST`, sonra `GREATEST`). İki işlem kilitleri aynı sırayla istediği için birbirini döngüsel olarak bekleyemez.
 - **Tablo kilidi yerine advisory lock:** Yalnızca aynı takımlara dokunan işlemler birbirini bekler; başka takımların maçları paralel yazılır.
@@ -411,19 +433,19 @@ Turlar × onaylı takımlar (`CROSS JOIN`), ardından o turda ev ya da deplasman
 
 | Test türü | Sayı | Çalıştığı yer |
 |---|---|---|
-| JUnit (servis, repository, MockMvc, gerçek port) | **488** | `spor_ligi_test` (PostgreSQL 17) |
-| psql şema/kısıt/trigger senaryoları | **95** | `spor_ligi_test`; tek transaction, sonunda ROLLBACK |
+| JUnit (servis, repository, MockMvc, gerçek port) | **508** | `spor_ligi_test` (PostgreSQL 17) |
+| psql şema/kısıt/trigger senaryoları | **109** | `spor_ligi_test`; tek transaction, sonunda ROLLBACK |
 
-JUnit testlerinin dağılımı (36 sınıf):
+JUnit testlerinin dağılımı (38 sınıf):
 
 | Alan | Sınıflar | Örnek kapsam |
 |---|---|---|
-| Maç kuralları ve eşzamanlılık | `MatchServiceTest`, `EsZamanlilikTest`, `TriggerHataCevirisiTest` | 5 izinli + 11 yasak durum geçişi, SL001–SL010 çevirisi, eşzamanlı INSERT/UPDATE |
+| Maç kuralları ve eşzamanlılık | `MatchServiceTest`, `EsZamanlilikTest`, `TriggerHataCevirisiTest` | 5 izinli + 11 yasak durum geçişi, SL001–SL010 çevirisi (SL011–SL012: `RandevuServiceTest`), eşzamanlı INSERT/UPDATE |
 | Turnuva ve başvuru | `TournamentServiceTest`, `TurnuvaListesiTest`, `RegistrationServiceTest`, `TurnuvaSayfaTest`, `BasvuruSayfaTest` | ad tekilliği, silme engelleri, geçiş tablosu, fikstürden sonra kapanma |
 | Fikstür ve planlama | `RoundRobinTest` (parametreli, 54 durum), `FixtureServiceTest`, `OtomatikPlanlayiciTest`, `PlanlamaServiceTest`, `FiksturSayfaTest`, `PlanlamaSayfaTest` | tek ve çift takım sayıları, bay, ev/deplasman dengesi, sığmayan plan, önizleme sonrası değişiklik |
 | Sonuç ve istatistik | `MatchResultServiceTest`, `MacSayfaTest`, `PuanDurumuTest`, `StandingControllerTest`, `IstatistikServiceTest`, `IstatistikSayfaTest`, `BireyselIstatistikTest`, `SparklineTest` | üç sporun puan kuralı, seri sınırları, RANK eşitliği, transfer çizgisi |
-| Takım, oyuncu, transfer, saha | `TakimServiceTest`, `OyuncuServiceTest`, `TransferServiceTest`, `TakimSayfaTest`, `OyuncuSayfaTest`, `SahaServiceTest`, `SahaSayfaTest` | forma çakışması, transfer günü kuralı, takvim ızgarası |
-| Güvenlik ve arayüz | `ErisimMatrisiTest` (62 durum), `KullaniciServiceTest`, `KullaniciSayfaTest`, `HataSayfasiTest`, `TasarimTest` | 40 yönetim işlemi × 3 rol, CSRF, Türkçe 403/404/500 |
+| Takım, oyuncu, transfer, saha | `TakimServiceTest`, `OyuncuServiceTest`, `TransferServiceTest`, `TakimSayfaTest`, `OyuncuSayfaTest`, `SahaServiceTest`, `SahaSayfaTest`, `RandevuServiceTest`, `RandevuSayfaTest` | forma çakışması, transfer günü kuralı, takvim ızgarası, randevu doluluğu ve eşzamanlı randevu |
+| Güvenlik ve arayüz | `ErisimMatrisiTest` (66 durum), `KullaniciServiceTest`, `KullaniciSayfaTest`, `HataSayfasiTest`, `TasarimTest` | 40 yönetim işlemi × 3 rol, CSRF, Türkçe 403/404/500 |
 | Ortam | `VeritabaniOrtamiTest`, `YonetimSistemiApplicationTests` | ICU collation, context açılışı |
 
 - Test veritabanı güvencesi: veritabanı adı `_test` ile bitmiyorsa test context'i açılmaz; `TRUNCATE`'ten önce `current_database()` ayrıca kontrol edilir.
@@ -449,7 +471,7 @@ JUnit testlerinin dağılımı (36 sınıf):
 
 Proje tanımındaki sekiz temel özelliğin hepsi ve ekstra puanlık sparkline grafiği tamamlandı. Bunlara giriş/roller, otomatik planlama, seriler ve karşılaştırma eklendi.
 
-- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 19 CHECK, 12 UNIQUE/tekil indeks, 10 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
+- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 23 CHECK, 13 UNIQUE/tekil indeks, 12 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
 - **Hesaplamalar.** Puan tablosu ve bütün istatistikler tek SQL sorgularıyla hesaplanıyor. JOIN, GROUP BY, FILTER, ROLLUP/GROUPING SETS, pencere fonksiyonları ve gaps-and-islands gibi PostgreSQL özellikleri kullanıldı. Türetilebilen hiçbir veri (puan, tur, bay) saklanmadığı için tutarsızlık oluşamıyor.
 - **Süreç.** Şema 11 Flyway migration'ıyla adım adım büyüdü. Her adım kendi testleriyle kapandı; son durumda 488 JUnit ve 95 psql testinin hepsi gerçek PostgreSQL'de geçiyor.
 - **Öğrenilenler.** Satırlar arası kuralların CHECK ile değil trigger ile yazılması gerekti. Bu kurallar eşzamanlılıkta advisory lock olmadan güvenli değil. Çok satırlı tutarlılık kuralları ancak DEFERRABLE trigger ile kurulabildi. Hibernate'in otomatik flush'ı, hatanın servis tarafından yakalanabilmesi için yazma sırasını önemli kılıyor.

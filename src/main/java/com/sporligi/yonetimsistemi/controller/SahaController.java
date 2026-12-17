@@ -54,6 +54,7 @@ public class SahaController {
         LocalDate gun = tarih != null ? tarih : LocalDate.now(clock);
         model.addAttribute("tarih", gun);
         model.addAttribute("takvim", sahaService.gunluk(gun));
+        model.addAttribute("simdi", java.time.LocalDateTime.now(clock));
         model.addAttribute("bugun", LocalDate.now(clock));
         return "saha/gunluk";
     }
@@ -72,6 +73,7 @@ public class SahaController {
         model.addAttribute("sonrakiHafta", pazartesi.plusWeeks(1));
         model.addAttribute("buHafta", SahaService.haftaBasi(LocalDate.now(clock)));
         model.addAttribute("takvim", sahaService.haftalik(id, pazartesi));
+        model.addAttribute("simdi", java.time.LocalDateTime.now(clock));
         model.addAttribute("sahalar", sahaService.hepsi());
         return "saha/takvim";
     }

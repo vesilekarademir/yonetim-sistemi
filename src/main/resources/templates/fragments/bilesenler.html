@@ -97,6 +97,25 @@
     <span th:if="${m.durum == 'TASLAK'}" class="sl-alt-metin">(taslak)</span>
 </a>
 
+<!-- Takvimde aktif randevu (22. adım). Randevuyu alanın kullanıcı adı yalnızca giriş yapmış kullanıcıya görünür. -->
+<div th:fragment="takvimRandevusu(r)" class="sl-takvim-randevu" th:title="|Randevulu · ${r.randevuAmac}|">
+    <span class="sl-takvim-turnuva"><i class="bi bi-bookmark-check-fill"></i> Randevulu</span>
+    <span th:text="${r.randevuAmac}">Antrenman</span>
+    <th:block sec:authorize="isAuthenticated()"><span class="sl-alt-metin" th:text="|(${r.randevuSahibi})|">(kullanici)</span></th:block>
+</div>
+
+<!-- Boş ve ileride olan slotta randevu bağlantısı (yalnızca giriş yapmış kullanıcıya; çağıran sayfa sec:authorize ile sarar) -->
+<a th:fragment="randevuAlBaglantisi(sahaId, gun, saat)" class="sl-takvim-randevu-al"
+   th:href="@{/sahalar/{id}/randevu(id=${sahaId},tarih=${gun},saat=${#temporals.format(saat, 'HH:mm')})}"
+   th:title="|Bu saati ayır: ${#temporals.format(gun, 'dd.MM.yyyy')} ${#temporals.format(saat, 'HH:mm')}|">
+    <i class="bi bi-plus-circle"></i> Randevu al
+</a>
+
+<!-- Randevu durumu rozeti (liste) -->
+<span th:fragment="randevuDurumu(r)" class="badge rounded-pill"
+      th:classappend="${r.durum == 'IPTAL'} ? 'text-bg-secondary' : (${r.gecmis} ? 'text-bg-light border' : 'sl-rozet-randevu')"
+      th:text="${r.durum == 'IPTAL'} ? 'İptal' : (${r.gecmis} ? 'Geçti' : 'Aktif')">Aktif</span>
+
 <!-- ============================================================ futbol teması (v1.1) -->
 
 <!-- Logo: kendi çizdiğimiz basit top ikonu (beyaz top, ortada beşgen, dikiş çizgileri). currentColor = beşgen rengi -->

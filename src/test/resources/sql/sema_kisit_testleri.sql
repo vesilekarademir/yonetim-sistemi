@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) ve 13 (V10 VIEW) kısıt, trigger ve VIEW testleri.
+-- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) 13 (V10 VIEW) ve 22 (V12 saha randevuları) kısıt, trigger ve VIEW testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -189,6 +189,27 @@ SELECT pg_temp.t(92,'VIEW V10','Ev satırı: A, rakip B, ev sahibi, 3-1, G',    
 SELECT pg_temp.t(93,'VIEW V10','Deplasman satırı ters: B, rakip A, 1-3, M',              'OK', pg_temp.k('EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE match_id = 9090 AND team_id = 9002 AND rakip_id = 9001 AND NOT ev_sahibi AND atilan = 1 AND yenilen = 3 AND sonuc = ''M'')'));
 SELECT pg_temp.t(94,'VIEW V10','Skor 3-3 yapılır: iki satır da B (VIEW veri saklamaz)',  'OK', 'UPDATE match_results SET away_score = 3 WHERE match_id = 9090; ' || pg_temp.k('(SELECT count(*) FROM v_takim_mac_sonuclari WHERE match_id = 9090 AND sonuc = ''B'') = 2'));
 SELECT pg_temp.t(95,'VIEW V10','Maç IPTAL edilince VIEW''dan çıkar',                     'OK', 'UPDATE matches SET status = ''IPTAL'' WHERE id = 9090; ' || pg_temp.k('NOT EXISTS (SELECT 1 FROM v_takim_mac_sonuclari WHERE tournament_id = 9007)'));
+
+-- ---------------- Saha randevuları (V12: SL011, SL012, ux_venue_reservations_slot) ----------------
+-- Hazırlıkta Saha 1'e 23.12 15:00 maçı (9096, T2 D–E) eklenir. Randevu bir saatlik dilimdir; maç başladığı saatin dilimine düşer.
+CREATE FUNCTION pg_temp.r(p_v int, p_d text, p_time text, p_s text DEFAULT 'AKTIF') RETURNS text LANGUAGE sql AS $$
+  SELECT format('INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status, cancelled_at) VALUES (%s, %L, %L, ''Test randevu'', 9001, %L, %s)',
+                p_v, p_d, p_time, p_s, CASE WHEN p_s = 'IPTAL' THEN 'now()' ELSE 'NULL' END)
+$$;
+SELECT pg_temp.t( 96,'Randevu V12','Randevu sahibi kullanıcı ve 23.12 15:00 maçı (hazırlık)', 'OK', 'INSERT INTO users (id, username, password, role) VALUES (9001, ''test_randevu'', ''-'', ''REFEREE''); ' || pg_temp.m(9096,9002,9004,9005,9001,'2026-12-23','15:00','PLANLANDI'));
+SELECT pg_temp.t( 97,'Randevu V12','Maçlı dilime randevu: Saha 1, 23.12 15:00',               'SL011', pg_temp.r(9001,'2026-12-23','15:00'));
+SELECT pg_temp.t( 98,'Randevu V12','Boş dilime randevu: Saha 1, 24.12 10:00',                 'OK',    pg_temp.r(9001,'2026-12-24','10:00'));
+SELECT pg_temp.t( 99,'Randevu V12','Aynı dilime ikinci aktif randevu',                       'ux_venue_reservations_slot', pg_temp.r(9001,'2026-12-24','10:00'));
+SELECT pg_temp.t(100,'Randevu V12','Randevulu dilime maç: T2, D–E, 24.12 10:45 (aynı dilim)', 'SL012', pg_temp.m(9100,9002,9004,9005,9001,'2026-12-24','10:45','PLANLANDI'));
+SELECT pg_temp.t(101,'Randevu V12','Aynı maç bir sonraki dilimde: 24.12 11:00',               'OK',    pg_temp.m(9101,9002,9004,9005,9001,'2026-12-24','11:00','PLANLANDI'));
+SELECT pg_temp.t(102,'Randevu V12','UPDATE: maçın saati randevulu 10:00 yapılır',             'SL012', 'UPDATE matches SET match_time = ''10:00'' WHERE id = 9101');
+SELECT pg_temp.t(103,'Randevu V12','IPTAL maç randevulu dilime yazılabilir',                  'OK',    pg_temp.m(9103,9002,9004,9005,9001,'2026-12-24','10:00','IPTAL'));
+SELECT pg_temp.t(104,'Randevu V12','IPTAL maç PLANLANDI yapılır (randevulu dilim)',           'SL012', 'UPDATE matches SET status = ''PLANLANDI'' WHERE id = 9103');
+SELECT pg_temp.t(105,'Randevu V12','Randevu iptal edilir; aynı dilime yeni randevu',          'OK',    'UPDATE venue_reservations SET status = ''IPTAL'', cancelled_at = now() WHERE venue_id = 9001 AND reservation_date = ''2026-12-24''; ' || pg_temp.r(9001,'2026-12-24','10:00'));
+SELECT pg_temp.t(106,'Randevu V12','Buçuklu saat 10:30',                                     'ck_venue_reservations_hour', pg_temp.r(9001,'2026-12-25','10:30'));
+SELECT pg_temp.t(107,'Randevu V12','09–21 dışı: 22:00',                                      'ck_venue_reservations_hour', pg_temp.r(9001,'2026-12-25','22:00'));
+SELECT pg_temp.t(108,'Randevu V12','IPTAL ama iptal zamanı boş',                             'ck_venue_reservations_cancel', 'INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status) VALUES (9001, ''2026-12-25'', ''10:00'', ''Test randevu'', 9001, ''IPTAL'')');
+SELECT pg_temp.t(109,'Randevu V12','İptal edilmiş randevu maçlı dilimde tutulabilir; AKTIF yapılamaz', 'SL011', pg_temp.r(9001,'2026-12-23','15:00','IPTAL') || '; UPDATE venue_reservations SET status = ''AKTIF'', cancelled_at = NULL WHERE reservation_date = ''2026-12-23''');
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,

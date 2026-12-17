@@ -32,6 +32,7 @@ Resmi proje tanımı: [docs/proje-tanimi.md](docs/proje-tanimi.md). Ayrıntılı
 | Ekstra | Maç sonrası performans puanı ve oyuncunun form grafiği (sparkline) | `/oyuncular/{id}` |
 | + | Giriş ve roller (ADMIN, REFEREE), Türkçe 403/404/500 sayfaları, mobil uyumlu arayüz | `/giris`, `/kullanicilar` |
 | + | Ana sayfa: turnuva hero alanı, "Sıradaki maç" ve skorbord tarzı "Son sonuçlar" kartları | `/` |
+| + | Saha randevusu: giriş yapan kullanıcı takvimde boş saati bir saatliğine ayırır; dolu saate (maç ya da randevu) randevu verilmez, randevulu saate maç planlanmaz | `/sahalar/{id}/takvim`, `/randevular` |
 
 ## Ekran görüntüleri
 
@@ -118,9 +119,9 @@ Yalnızca o terminal için: `$env:DB_PASSWORD = "..."`, `$env:ADMIN_USERNAME = "
 
 | Rol | Neler yapabilir |
 |---|---|
-| Girişsiz ziyaretçi | Bütün sayfaları görüntüler (puan durumu, fikstür, istatistikler, takımlar, oyuncular, sahalar). Yönetim düğmelerini görmez. |
-| **REFEREE** (hakem) | Görüntüleme + maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (`/mac/{id}/sonuc`). |
-| **ADMIN** (yönetici) | Her şey: turnuva, başvuru, fikstür, planlama, takım, oyuncu, transfer, saha ve kullanıcı yönetimi. |
+| Girişsiz ziyaretçi | Bütün sayfaları görüntüler (puan durumu, fikstür, istatistikler, takımlar, oyuncular, sahalar). Takvimde randevulu saatleri görür, randevu alamaz. Yönetim düğmelerini görmez. |
+| **REFEREE** (hakem) | Görüntüleme + maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (`/mac/{id}/sonuc`), saha randevusu alma ve kendi randevusunu iptal etme (`/randevular`). |
+| **ADMIN** (yönetici) | Her şey: turnuva, başvuru, fikstür, planlama, takım, oyuncu, transfer, saha, kullanıcı yönetimi ve bütün randevuları görme/iptal etme. |
 
 - Yetkisiz bir yönetim adresi elle açılırsa girişsiz kullanıcı giriş sayfasına, yetkisi yetmeyen kullanıcı Türkçe 403 sayfasına gider.
 - Hakemler **Kullanıcılar** sayfasından eklenir. Kullanıcılar silinmez, pasif yapılır; pasif kullanıcı giriş yapamaz. Şifreler BCrypt ile saklanır. CSRF koruması açıktır.
@@ -148,6 +149,7 @@ docs/           proje tanımı, rapor, sunum hazırlığı, ekran görüntüleri
 - **Kendi kalesine gol** kaydedilemez: futbolda oyuncuların gol toplamı takım skoruna eşit olmak zorundadır (SL010).
 - Bazı kurallar yalnızca **serviste** denetlenir, veritabanında değil: takımın turnuvada onaylı olması, maç tarihinin turnuva aralığında olması ve bitmiş turnuvaya başvuru yasağı (bugünün tarihine bağlı).
 - **dev profili:** örnek veri dosyası (`R__ornek_veri.sql`) her değiştiğinde dev veritabanı sıfırlanır; arayüzden girilen veriler silinir (`users` hariç).
+- **Saha randevusu** bir saatlik tam saat dilimidir (09:00–21:00); tekrarlayan (haftalık) randevu ve onay süreci yoktur, randevu hemen kesinleşir. Randevusu olan saha (iptal edilenler dahil) silinemez.
 - PostgreSQL **ICU desteğiyle** kurulmuş olmalıdır (Türkçe sıralama için `tr-TR-x-icu`).
 - Yazı tipleri (Google Fonts) ve Bootstrap CDN'den yüklenir; internet yoksa sayfa sistem yazı tipleriyle görünür.
 

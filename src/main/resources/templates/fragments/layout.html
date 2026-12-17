@@ -113,6 +113,9 @@
                         <th:block sec:authorize="hasRole('REFEREE')"><span th:replace="~{fragments/bilesenler :: rolRozeti('REFEREE')}"></span></th:block>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <a class="dropdown-item" th:href="@{/randevular}"><i class="bi bi-bookmark-check"></i> Randevularım</a>
+                        </li>
                         <li sec:authorize="hasRole('ADMIN')">
                             <a class="dropdown-item" th:href="@{/kullanicilar}"><i class="bi bi-person-gear"></i> Kullanıcılar</a>
                         </li>
