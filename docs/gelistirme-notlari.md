@@ -52,6 +52,7 @@ Migration'lar:
 - `V10__v_takim_mac_sonuclari.sql`: `v_takim_mac_sonuclari` VIEW'u (her OYNANDI maç için ev ve deplasman gözünden iki satır: atılan, yenilen, sonuç G/B/M). Puan tablosu ve istatistik sorguları bunu kullanır.
 - `V11__users_active.sql`: `users.active` (pasif kullanıcı giriş yapamaz), `created_at`, `ux_users_username_lower` (kullanıcı adı büyük-küçük harf gözetmeden tekil), `ck_users_username` (3–50 karakter, `[A-Za-z0-9._-]`).
 - `V12__venue_reservations.sql`: `venue_reservations` (saha randevusu: tam saat 09–21, AKTIF/IPTAL), `ux_venue_reservations_slot` (kısmi tekil, aktif randevu), `ck_venue_reservations_hour`/`_purpose`/`_cancel`, trigger'lar `trg_venue_reservations_slot` (SL011) ve `trg_matches_reservation` (SL012), saha kilidi 4244.
+- `V13__student_reservation_requests.sql`: `users.role` += `STUDENT` (öğrenci kendisi kaydolur, `/kayit`); randevu durumları `BEKLEMEDE`/`AKTIF`/`REDDEDILDI`/`IPTAL`, karar sütunları (`reviewed_at`, `reviewed_by`, `review_note`), `ck_venue_reservations_review`, `ux_venue_reservations_pending_user`. Yalnızca AKTIF randevu slotu doldurur.
 
 Önemli şema kuralları:
 - **Maç durumları** (`MatchStatus` enum'u): `TASLAK`, `PLANLANDI`, `OYNANDI`, `IPTAL`. Fikstür önce TASLAK olarak oluşturulur; saha, tarih ve saat sonradan atanır. TASLAK veya IPTAL olmayan bir maçta saha, tarih ve saat zorunludur (`ck_matches_scheduling`). Her maçın bir `round_no` (hafta/tur) değeri vardır.
@@ -81,7 +82,7 @@ Migration'lar:
 - Turnuvada ONAYLANDI olma şartı ve maç tarihinin turnuva tarih aralığında olması **DB'de değil, serviste** kontrol edilir (yol haritası 5. adım).
 - **Kısıt hataları** da `DbErrorTranslator` ile Türkçe mesaja çevrilir; mesaj kısıt adına göre seçilir. Tanınan kısıtlar ve kodlar: SL001–SL012, `ck_player_match_stats_rating_step`, `ux_matches_venue_slot`, `ux_tournaments_name`, `ck_tournaments_dates`, `ck_tournaments_sport_type`, `fk_matches_tournament`, `uq_tournament_teams`, `ck_tournament_teams_review`, `uq_teams_name`, `uq_players_student_number`, `ux_team_players_active_jersey`, `ux_team_players_active_player`, `ck_team_players_period`, `ck_team_players_jersey`, `uq_venues_name`, `ck_venues_capacity`, `ux_venue_reservations_slot`, `ck_venue_reservations_hour`, `ck_venue_reservations_purpose`. Yeni bir kısıt kullanıcıya gösterilecekse bu listeye eklenir.
 - **Turnuva silme:** `tournament_teams` FK'si `ON DELETE CASCADE` olduğu için başvurular DB'de sessizce silinirdi. Bu yüzden "maçı veya başvurusu olan turnuva silinemez" kuralı serviste uygulanır (`TournamentService.silmeEngeli`). Maçı olan turnuvada spor türü değiştirilemez.
-- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (109 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
+- Şema ve trigger testleri: `src/test/resources/sql/sema_kisit_testleri.sql` (118 senaryo). Tek transaction içinde çalışır ve `ROLLBACK` ile biter. Çalıştırma: `psql … -q -f src/test/resources/sql/sema_kisit_testleri.sql`.
 
 İlişkiler:
 - Tournament 1:N Match
@@ -108,7 +109,7 @@ Migration'lar:
 - **Yetki:**
   - Yönetim düğmeleri `sec:authorize="hasRole('ADMIN')"` ile gizlenir; sonuç girişi `hasAnyRole('ADMIN','REFEREE')`.
   - `sec:authorize`, `th:replace` ile aynı öğede kullanılmaz (replace önce çalışır); `th:block` ile sarılır.
-  - Saha randevusu adresleri (`GuvenlikAyarlari.RANDEVU_ADRESLERI`: `/sahalar/*/randevu`, `/randevular/**`) ADMIN ve REFEREE içindir.
+  - Saha randevusu adresleri (`GuvenlikAyarlari.RANDEVU_ADRESLERI`: `/sahalar/*/randevu`, `/randevular/**`) ADMIN, REFEREE ve STUDENT içindir; onay/ret (`/randevular/*/onayla`, `/reddet`) yalnızca ADMIN. `/kayit` herkese açık.
   - Yeni bir yönetim formunun GET adresi `GuvenlikAyarlari.YONETIM_FORMLARI` listesine ve `ErisimMatrisiTest` matrisine eklenir. Bütün POST'lar zaten ADMIN ister (`/mac/*/sonuc` hariç).
   - MockMvc POST testleri `.with(csrf())` ve bir kullanıcıyla (`@WithMockUser`) yazılır.
 - Her değişiklik küçük adımlarla yapılır. Büyük değişikliklerden önce plan sunulur ve her adım için ayrı onay alınır. Veri silen işlemlerden (DROP/TRUNCATE/DELETE) önce ayrıca onay istenir.
@@ -234,3 +235,4 @@ Kalan adımlar tanımdaki eksiklere göre sıralandı. Her adımda yalnızca ken
   - 486/486 JUnit ve 95/95 psql testi geçti. Etiket: `v1.0`.
 - [x] v1.1 Futbol teması: `app.css` değişkenleri `--sl-koyu` (#0b3d2e), `--sl-ana` (#15803d), `--sl-vurgu` (#facc15), `--sl-skorbord` (#111827); Oswald + Inter. Ana sayfada hero (Unsplash fotoğrafı `static/img/stadyum.jpg` + mobilde `stadyum-mobil.jpg`, koyu yeşil katman; dosya yoksa CSS çim + SVG saha), "Sıradaki maç" ve "Son sonuçlar" (`StandingRepository.siradakiMac`, `sonSonuclar`), puan tablosunda form rozetleri. Yeni bileşenler `bilesenler.html`: `topIkonu`, `sahaCizgileri`, `skorbordKarti`, `formRozetleri`. Etiket: `v1.1`.
 - [x] 22. Saha randevu sistemi (V12): giriş yapmış kullanıcı (ADMIN/REFEREE) takvimde boş saati bir saatliğine ayırır, hemen kesinleşir. Dolu saate (maç ya da aktif randevu) randevu verilmez; randevulu saate maç planlanmaz (servis + SL011/SL012 trigger'ları, saha kilidi 4244). `RandevuService`, `RandevuController`, `/sahalar/{id}/randevu`, `/randevular` (navbar kullanıcı menüsünde "Randevularım"; ADMIN herkesinkini görür ve iptal eder). Otomatik planlayıcı randevulu slotları atlar; randevusu olan saha silinemez. 508/508 JUnit (`RandevuServiceTest` 10, `RandevuSayfaTest` 5, `PlanlamaServiceTest` +1, `ErisimMatrisiTest` +4) ve 109/109 psql testi geçti.
+- [x] 23. Öğrenci hesabı ve onaylı randevu (V13): öğrenci `/kayit` ile kaydolur (STUDENT). Yönetici randevusu hemen AKTIF; hakem ve öğrenci isteği BEKLEMEDE, slotu doldurmaz. Yönetici Randevularım'daki "Onay bekleyen istekler" bölümünden onaylar (aynı saatin diğer istekleri otomatik reddedilir) ya da gerekçeyle reddeder; navbar'da bekleyen sayısı rozeti.

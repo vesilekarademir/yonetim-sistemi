@@ -20,6 +20,7 @@ public class User {
 
     public static final String ADMIN = "ADMIN";
     public static final String REFEREE = "REFEREE";
+    public static final String STUDENT = "STUDENT";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

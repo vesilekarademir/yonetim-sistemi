@@ -38,6 +38,11 @@ public class RandevuService {
     static final String YETKI_MESAJ = "Bu randevuyu yalnızca alan kişi ya da yönetici iptal edebilir.";
     static final String IPTAL_EDILMIS_MESAJ = "Randevu zaten iptal edilmiş.";
     static final String BASLAMIS_MESAJ = "Başlamış ya da geçmiş bir randevu iptal edilemez.";
+    static final String REDDEDILMIS_MESAJ = "Reddedilen istek iptal edilemez.";
+    static final String BEKLEMIYOR_MESAJ = "Yalnızca onay bekleyen bir istek onaylanır ya da reddedilir.";
+    static final String GECMIS_ISTEK_MESAJ = "Saati geçmiş bir istek onaylanamaz.";
+    static final String GEREKCE_MESAJ = "Gerekçe en fazla 200 karakter olabilir.";
+    public static final String BASKA_ISTEGE_VERILDI = "Saat başka bir isteğe verildi.";
 
     private final VenueReservationRepository randevuRepository;
     private final VenueRepository venueRepository;
@@ -70,6 +75,10 @@ public class RandevuService {
         return randevuRepository.liste(hepsi ? null : kullaniciAdi, LocalDateTime.now(clock));
     }
 
+    /**
+     * Randevu ya da istek: yöneticinin randevusu hemen AKTIF; hakem ve öğrencinin isteği BEKLEMEDE (23. adım).
+     * Bekleyen istek slotu doldurmaz; ama dolu bir saate istek de gönderilemez.
+     */
     public VenueReservation randevuAl(Long sahaId, LocalDate tarih, LocalTime saat, String amac, String kullaniciAdi) {
         Venue saha = venueRepository.findById(sahaId)
                 .orElseThrow(() -> new BusinessRuleException("Saha bulunamadı: " + sahaId));
@@ -94,8 +103,10 @@ public class RandevuService {
         if (randevuRepository.aktifRandevuVar(sahaId, tarih, saat)) {
             throw new BusinessRuleException(DbErrorTranslator.RANDEVU_DOLU_MESAJ);
         }
+        User sahip = kullanici(kullaniciAdi);
+        String durum = User.ADMIN.equals(sahip.getRole()) ? VenueReservation.AKTIF : VenueReservation.BEKLEMEDE;
         VenueReservation r = VenueReservation.builder().venue(saha).reservationDate(tarih).startTime(saat)
-                .purpose(temizAmac).user(kullanici(kullaniciAdi)).build();
+                .purpose(temizAmac).user(sahip).status(durum).build();
         try {
             return randevuRepository.saveAndFlush(r);
         } catch (DataAccessException e) {
@@ -112,12 +123,80 @@ public class RandevuService {
         if (VenueReservation.IPTAL.equals(r.getStatus())) {
             throw new BusinessRuleException(IPTAL_EDILMIS_MESAJ);
         }
+        if (VenueReservation.REDDEDILDI.equals(r.getStatus())) {
+            throw new BusinessRuleException(REDDEDILMIS_MESAJ);
+        }
         if (!ileride(r.getReservationDate(), r.getStartTime())) {
             throw new BusinessRuleException(BASLAMIS_MESAJ);
         }
         r.setStatus(VenueReservation.IPTAL);
         r.setCancelledAt(LocalDateTime.now(clock));
         return randevuRepository.saveAndFlush(r);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RandevuSatiri> bekleyenler() {
+        return randevuRepository.bekleyenler(LocalDateTime.now(clock));
+    }
+
+    @Transactional(readOnly = true)
+    public long bekleyenSayisi() {
+        return randevuRepository.bekleyenSayisi(LocalDateTime.now(clock));
+    }
+
+    /**
+     * Onay (yalnızca ADMIN): istek AKTIF olur ve aynı dilimdeki diğer bekleyen istekler reddedilir.
+     * Saat dolduysa (maç ya da onaylı başka randevu) onaylanmaz; DB'de ux_venue_reservations_slot ve SL011 son sözü söyler.
+     */
+    public VenueReservation onayla(Long id, String yoneticiAdi) {
+        VenueReservation r = bekleyenIstek(id);
+        if (!ileride(r.getReservationDate(), r.getStartTime())) {
+            throw new BusinessRuleException(GECMIS_ISTEK_MESAJ);
+        }
+        Long sahaId = r.getVenue().getId();
+        Optional<String> mac = randevuRepository.dilimdekiMac(sahaId, r.getReservationDate(), r.getStartTime());
+        if (mac.isPresent()) {
+            throw new BusinessRuleException("Saha bu saatte dolu: " + mac.get() + " maçı var.");
+        }
+        if (randevuRepository.aktifRandevuVar(sahaId, r.getReservationDate(), r.getStartTime())) {
+            throw new BusinessRuleException(DbErrorTranslator.RANDEVU_DOLU_MESAJ);
+        }
+        User yonetici = kullanici(yoneticiAdi);
+        LocalDateTime simdi = LocalDateTime.now(clock);
+        r.setStatus(VenueReservation.AKTIF);
+        r.setReviewedAt(simdi);
+        r.setReviewedBy(yonetici);
+        try {
+            randevuRepository.saveAndFlush(r);
+        } catch (DataAccessException e) {
+            throw dbErrorTranslator.translate(e).orElseThrow(() -> e);
+        }
+        randevuRepository.digerIstekleriReddet(sahaId, r.getReservationDate(), r.getStartTime(), r.getId(),
+                BASKA_ISTEGE_VERILDI, simdi, yonetici.getId());
+        return r;
+    }
+
+    /** Ret (yalnızca ADMIN), gerekçe isteğe bağlı. */
+    public VenueReservation reddet(Long id, String yoneticiAdi, String gerekce) {
+        VenueReservation r = bekleyenIstek(id);
+        String not = gerekce == null || gerekce.isBlank() ? null : gerekce.trim().replaceAll("\\s+", " ");
+        if (not != null && not.length() > 200) {
+            throw new BusinessRuleException(GEREKCE_MESAJ);
+        }
+        r.setStatus(VenueReservation.REDDEDILDI);
+        r.setReviewNote(not);
+        r.setReviewedAt(LocalDateTime.now(clock));
+        r.setReviewedBy(kullanici(yoneticiAdi));
+        return randevuRepository.saveAndFlush(r);
+    }
+
+    private VenueReservation bekleyenIstek(Long id) {
+        VenueReservation r = randevuRepository.kilitliBul(id)
+                .orElseThrow(() -> new BusinessRuleException("Randevu bulunamadı: " + id));
+        if (!VenueReservation.BEKLEMEDE.equals(r.getStatus())) {
+            throw new BusinessRuleException(BEKLEMIYOR_MESAJ);
+        }
+        return r;
     }
 
     private User kullanici(String kullaniciAdi) {

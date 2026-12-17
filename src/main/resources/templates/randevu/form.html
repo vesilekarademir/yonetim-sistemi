@@ -11,7 +11,9 @@
         <div class="col-lg-6 col-md-8">
             <div class="sl-sayfa-baslik">
                 <h1>Saha Randevusu</h1>
-                <p>Sahanın boş bir saatini bir saatliğine ayırın. Maç ya da başka bir randevu olan saat verilmez; randevu hemen kesinleşir.</p>
+                <p>Sahanın boş bir saatini bir saatliğine ayırın. Maç ya da onaylı başka bir randevu olan saat verilmez.
+                    <span sec:authorize="hasRole('ADMIN')">Yönetici randevusu hemen kesinleşir.</span>
+                    <span sec:authorize="!hasRole('ADMIN')" id="onayNotu"><strong>İsteğiniz yönetici onaylayınca kesinleşir.</strong></span></p>
             </div>
             <div class="sl-kart">
                 <div class="sl-kart-govde">
@@ -52,7 +54,7 @@
                             <a th:href="@{/sahalar/{id}/takvim(id=${saha.id},hafta=${tarih})}" class="btn btn-outline-secondary">
                                 <i class="bi bi-arrow-left"></i> Takvime dön
                             </a>
-                            <button type="submit" class="btn btn-sl-ana px-4"><i class="bi bi-bookmark-check"></i> Randevu al</button>
+                            <button type="submit" class="btn btn-sl-ana px-4"><i class="bi bi-bookmark-check"></i> <span th:text="${#authorization.expression('hasRole(''ADMIN'')')} ? 'Randevu al' : 'İstek gönder'">Randevu al</span></button>
                         </div>
                     </form>
                 </div>

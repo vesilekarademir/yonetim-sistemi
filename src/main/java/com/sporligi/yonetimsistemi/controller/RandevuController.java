@@ -61,9 +61,9 @@ public class RandevuController {
             model.addAttribute("formHatasi", e.getMessage());
             return "randevu/form";
         }
-        redirect.addFlashAttribute("basari", "Randevu alındı: " + saha.getName() + ", "
-                + tarih.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " "
-                + saat + ".");
+        String ne = saha.getName() + ", " + tarih.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) + " " + saat;
+        redirect.addFlashAttribute("basari", admin(kimlik) ? "Randevu alındı: " + ne + "."
+                : "İsteğiniz gönderildi: " + ne + ". Yönetici onaylayınca kesinleşir; durumunu Randevularım sayfasında görebilirsiniz.");
         return "redirect:/sahalar/" + id + "/takvim?hafta=" + tarih;
     }
 
@@ -72,6 +72,7 @@ public class RandevuController {
         boolean admin = admin(kimlik);
         model.addAttribute("randevular", randevuService.liste(kimlik.getName(), admin));
         model.addAttribute("hepsi", admin);
+        model.addAttribute("bekleyenler", admin ? randevuService.bekleyenler() : java.util.List.of());
         model.addAttribute("sahalar", sahaService.hepsi());
         return "randevu/liste";
     }
@@ -81,6 +82,29 @@ public class RandevuController {
         try {
             randevuService.iptal(id, kimlik.getName(), admin(kimlik));
             redirect.addFlashAttribute("basari", "Randevu iptal edildi; saat yeniden boş.");
+        } catch (BusinessRuleException e) {
+            redirect.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/randevular";
+    }
+
+    @PostMapping("/randevular/{id}/onayla")
+    public String onayla(@PathVariable Long id, Authentication kimlik, RedirectAttributes redirect) {
+        try {
+            randevuService.onayla(id, kimlik.getName());
+            redirect.addFlashAttribute("basari", "İstek onaylandı; randevu kesinleşti. Aynı saatteki diğer istekler reddedildi.");
+        } catch (BusinessRuleException e) {
+            redirect.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/randevular";
+    }
+
+    @PostMapping("/randevular/{id}/reddet")
+    public String reddet(@PathVariable Long id, @RequestParam(required = false) String gerekce,
+                         Authentication kimlik, RedirectAttributes redirect) {
+        try {
+            randevuService.reddet(id, kimlik.getName(), gerekce);
+            redirect.addFlashAttribute("basari", "İstek reddedildi.");
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("hata", e.getMessage());
         }

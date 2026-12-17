@@ -62,8 +62,8 @@
             </table>
         </div>
         <div class="sl-kart-alt sl-lejant">
-            <span sec:authorize="!isAuthenticated()" id="randevuGirisUyarisi"><i class="bi bi-info-circle"></i> Saha randevusu almak için <a th:href="@{/giris}">giriş yapın</a> (yönetici ya da hakem hesabı).</span>
-            <span>Saha adına tıklayınca o haftanın saha takvimi açılır · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · giriş yapan kullanıcı boş saatte "Randevu al" ile sahayı bir saatliğine ayırabilir</span>
+            <span sec:authorize="!isAuthenticated()" id="randevuGirisUyarisi"><i class="bi bi-info-circle"></i> Saha randevusu istemek için <a th:href="@{/giris}">giriş yapın</a>; hesabınız yoksa <a th:href="@{/kayit}">öğrenci olarak kayıt olun</a>.</span>
+            <span>Saha adına tıklayınca o haftanın saha takvimi açılır · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · giriş yapan kullanıcı boş saatte sahayı bir saatliğine isteyebilir (yönetici onayıyla kesinleşir)</span>
         </div>
     </section>
 </main>

@@ -9,8 +9,58 @@
 <main>
     <div class="sl-sayfa-baslik">
         <h1 th:text="${hepsi} ? 'Randevular' : 'Randevularım'">Randevularım</h1>
-        <p th:text="${hepsi} ? 'Bütün kullanıcıların saha randevuları. Yönetici gelecekteki her randevuyu iptal edebilir.' : 'Aldığınız saha randevuları. Başlamamış randevuyu iptal edebilirsiniz; saat yeniden boşalır.'">Randevular</p>
+        <p th:text="${hepsi} ? 'Bütün kullanıcıların saha randevuları. Yönetici gelecekteki her randevuyu iptal edebilir.' : 'Saha randevularınız ve istekleriniz. Yönetici dışındaki kullanıcıların isteği yönetici onaylayınca kesinleşir; başlamamış randevu ya da bekleyen istek iptal edilebilir.'">Randevular</p>
     </div>
+
+    <section class="sl-kart mb-3" th:if="${hepsi}" id="bekleyenIstekler">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|Onay bekleyen istekler (${#lists.size(bekleyenler)})|">Onay bekleyen istekler</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table sl-tablo">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Saha ve saat</th>
+                    <th scope="col" class="sl-metin d-none d-md-table-cell">Açıklama</th>
+                    <th scope="col" class="sl-metin">İsteyen</th>
+                    <th scope="col" class="sl-metin text-end">Karar</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(bekleyenler)}">
+                    <td colspan="4" class="sl-bos">Onay bekleyen istek yok.</td>
+                </tr>
+                <tr th:each="r : ${bekleyenler}" th:id="|istek-${r.id}|">
+                    <td class="sl-metin">
+                        <a class="fw-semibold" th:href="@{/sahalar/{id}/takvim(id=${r.sahaId},hafta=${r.tarih})}" th:text="${r.saha}">Saha</a>
+                        <div class="sl-alt-metin"
+                             th:text="|${#temporals.format(r.tarih, 'dd.MM.yyyy EEE', new java.util.Locale('tr'))} · ${#temporals.format(r.saat, 'HH:mm')}–${#temporals.format(r.saat.plusHours(1), 'HH:mm')}|">tarih</div>
+                        <div class="sl-alt-metin d-md-none" th:text="${r.amac}">Açıklama</div>
+                        <div th:if="${r.slotDolu}" class="sl-alt-metin text-danger">Saat dolu; onaylanamaz.</div>
+                        <div th:if="${r.rakipIstek > 0}" class="sl-alt-metin" th:text="|Bu saate ${r.rakipIstek} istek daha var; onaylanırsa onlar reddedilir.|">rakip</div>
+                    </td>
+                    <td class="sl-metin d-none d-md-table-cell" th:text="${r.amac}">Antrenman</td>
+                    <td class="sl-metin">
+                        <span th:text="${r.kullanici}">ogrenci1</span>
+                        <div><span th:replace="~{fragments/bilesenler :: rolRozeti(${r.rol})}"></span></div>
+                    </td>
+                    <td class="sl-metin text-end">
+                        <form th:action="@{/randevular/{id}/onayla(id=${r.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-sl-ana text-nowrap" th:disabled="${r.slotDolu}">
+                                <i class="bi bi-check-lg"></i> Onayla
+                            </button>
+                        </form>
+                        <form th:action="@{/randevular/{id}/reddet(id=${r.id})}" method="post" class="d-flex gap-1 mt-1 justify-content-end">
+                            <input type="text" name="gerekce" class="form-control form-control-sm" maxlength="200"
+                                   placeholder="Gerekçe (isteğe bağlı)" aria-label="Ret gerekçesi">
+                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-x-lg"></i> Reddet</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <section class="sl-kart">
         <div class="sl-kart-baslik">
@@ -50,9 +100,10 @@
                     </td>
                     <td class="sl-metin d-none d-md-table-cell" th:text="${r.amac}">Antrenman</td>
                     <td class="sl-metin d-none d-sm-table-cell" th:if="${hepsi}" th:text="${r.kullanici}">hakem1</td>
-                    <td class="sl-metin"><span th:replace="~{fragments/bilesenler :: randevuDurumu(${r})}"></span></td>
+                    <td class="sl-metin"><span th:replace="~{fragments/bilesenler :: randevuDurumu(${r})}"></span>
+                        <div th:if="${r.gerekce}" class="sl-alt-metin" th:text="|Gerekçe: ${r.gerekce}|">Gerekçe</div></td>
                     <td class="sl-metin text-end">
-                        <form th:if="${r.durum == 'AKTIF' and !r.gecmis}" th:action="@{/randevular/{id}/iptal(id=${r.id})}" method="post"
+                        <form th:if="${(r.durum == 'AKTIF' or r.durum == 'BEKLEMEDE') and !r.gecmis}" th:action="@{/randevular/{id}/iptal(id=${r.id})}" method="post"
                               class="d-inline" onsubmit="return confirm('Randevu iptal edilsin mi?');">
                             <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap" title="İptal et" aria-label="Randevuyu iptal et">
                                 <i class="bi bi-x-circle"></i><span class="d-none d-lg-inline"> İptal et</span>

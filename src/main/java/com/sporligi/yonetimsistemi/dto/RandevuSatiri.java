@@ -23,6 +23,18 @@ public interface RandevuSatiri {
 
     String getDurum();
 
+    /** Kullanıcının rolü (ADMIN, REFEREE, STUDENT). */
+    String getRol();
+
+    /** Ret gerekçesi (yalnızca REDDEDILDI). */
+    String getGerekce();
+
+    /** Aynı dilimdeki diğer bekleyen istek sayısı. */
+    Long getRakipIstek();
+
+    /** Dilim maç ya da onaylı başka bir randevuyla dolu mu (onaylanamaz). */
+    Boolean getSlotDolu();
+
     LocalDateTime getOlusturma();
 
     /** Randevunun başlangıcı geçti mi (SQL'de verilen ana göre). */

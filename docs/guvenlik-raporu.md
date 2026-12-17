@@ -4,11 +4,11 @@ Amatör Spor Ligi Yönetim Sistemi · Spring Boot 4 + PostgreSQL 17 · v1.1
 
 ## 1. Veritabanı tabloları
 
-Şema yalnızca Flyway migration'larıyla kurulur (V1–V12); uygulama `ddl-auto=validate` ile açılır, yani Hibernate tabloya dokunmaz, yalnızca uyumu denetler.
+Şema yalnızca Flyway migration'larıyla kurulur (V1–V13); uygulama `ddl-auto=validate` ile açılır, yani Hibernate tabloya dokunmaz, yalnızca uyumu denetler.
 
 | Tablo | İçerik | Önemli kısıtlar |
 |---|---|---|
-| `users` | Kullanıcılar (ADMIN, REFEREE) | Kullanıcı adı büyük-küçük harf gözetmeden tekil; `active` (pasif kullanıcı giriş yapamaz); şifre yalnızca BCrypt özeti |
+| `users` | Kullanıcılar (ADMIN, REFEREE, STUDENT) | Kullanıcı adı büyük-küçük harf gözetmeden tekil; `active` (pasif kullanıcı giriş yapamaz); şifre yalnızca BCrypt özeti |
 | `teams` | Takımlar | Ad tekil |
 | `players` | Oyuncular | Öğrenci no tekil |
 | `team_players` | Kadro ve transfer geçmişi (`joined_at`, `left_at`) | Oyuncunun tek aktif kaydı; aktif kadroda forma no tekil |
@@ -19,7 +19,7 @@ Amatör Spor Ligi Yönetim Sistemi · Spring Boot 4 + PostgreSQL 17 · v1.1
 | `player_match_stats` | Oyuncu gol/sayı, asist, performans puanı | Puan 1–10, 0,5 adım; oyuncu toplamı skora eşit (SL010) |
 | `venues` | Sahalar | Ad tekil; kapasite > 0 |
 | `venue_sports` | Saha × uygun spor türü | Bileşik anahtar |
-| `venue_reservations` | Saha randevuları (bir saatlik dilim, AKTIF / IPTAL) | Aktif randevu dilimde tekil; maçlı dilime randevu, randevulu dilime maç yok (SL011, SL012) |
+| `venue_reservations` | Saha randevuları ve istekleri (BEKLEMEDE / AKTIF / REDDEDILDI / IPTAL) | Aktif randevu dilimde tekil; maçlı dilime randevu, randevulu dilime maç yok (SL011, SL012) |
 
 Ayrıca bir VIEW var: `v_takim_mac_sonuclari` (her oynanmış maç için ev ve deplasman gözünden iki satır). Puan tablosu ve istatistikler bu VIEW üzerinden JOIN + GROUP BY ile hesaplanır.
 
@@ -35,10 +35,10 @@ Ayrıca bir VIEW var: `v_takim_mac_sonuclari` (her oynanmış maç için ev ve d
 - Oturum **yalnızca çerezle** izlenir (`server.servlet.session.tracking-modes=cookie`); oturum kimliği URL'e (`;jsessionid=…`) hiç eklenmez, bu sayede link paylaşılarak sızamaz.
 - Girişte oturum kimliği yenilenir (Spring Security'nin varsayılan **session fixation** koruması). Çerez `HttpOnly`'dir, JavaScript okuyamaz.
 - Çıkış yalnızca POST ile yapılır (`/cikis`); oturum geçersiz kılınır ve güvenlik bağlamı temizlenir.
-- Rol tabanlı yetki: girişsiz kullanıcı yalnızca okur, REFEREE sonuç ve istatistik girer ve saha randevusu alır, ADMIN her şeyi yapar. Kural "varsayılan kapalı"dır: listede olmayan her POST ADMIN ister. Yetkisiz istek Türkçe 403 sayfasına gider. 66 senaryoluk `ErisimMatrisiTest` her adres × rol birleşimini denetler.
+- Rol tabanlı yetki: girişsiz kullanıcı yalnızca okur, REFEREE sonuç ve istatistik girer, STUDENT (kendisi kaydolur) saha randevusu ister; hakem ve öğrenci istekleri ADMIN onaylayınca kesinleşir, ADMIN her şeyi yapar. Kural "varsayılan kapalı"dır: listede olmayan her POST ADMIN ister. Yetkisiz istek Türkçe 403 sayfasına gider. 66 senaryoluk `ErisimMatrisiTest` her adres × rol birleşimini denetler.
 
 ### SQL injection önlemi
-- Kodda kullanıcı girdisiyle birleştirilen (string concatenation) **hiçbir SQL yok**. 61 native SQL sorgusunun tamamı Spring Data `@Query` içinde **adlandırılmış parametrelerle** (`:turnuvaId`) yazılır; değerler PostgreSQL'e `PreparedStatement` parametresi olarak gider ve SQL metninin parçası olamaz.
+- Kodda kullanıcı girdisiyle birleştirilen (string concatenation) **hiçbir SQL yok**. 64 native SQL sorgusunun tamamı Spring Data `@Query` içinde **adlandırılmış parametrelerle** (`:turnuvaId`) yazılır; değerler PostgreSQL'e `PreparedStatement` parametresi olarak gider ve SQL metninin parçası olamaz.
 - Diğer erişimler JPA/Hibernate repository metotlarıyla yapılır (yine parametreli).
 - Tek elle yazılmış ifade (`SET CONSTRAINTS … IMMEDIATE`) sabit bir metindir, kullanıcı girdisi içermez.
 - Ek katman: veri kuralları DB'de de korunur (CHECK, UNIQUE, FK, trigger); uygulama atlanılsa bile hatalı veri yazılamaz.

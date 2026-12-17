@@ -150,7 +150,10 @@ erDiagram
         time start_time "tam saat 09-21"
         varchar purpose
         bigint user_id FK
-        varchar status "AKTIF | IPTAL"
+        varchar status "BEKLEMEDE | AKTIF | REDDEDILDI | IPTAL"
+        timestamp reviewed_at
+        bigint reviewed_by FK
+        varchar review_note
         timestamp created_at
         timestamp cancelled_at
     }
@@ -181,7 +184,7 @@ Proje tanımı "yaklaşık 8 tablo" öneriyor: `users`, `teams`, `players`, `tea
 - **`tournament_teams` (takım × turnuva).** Tanımdaki "turnuvaya başvuru/kayıt" bir N:N ilişkidir: bir takım birçok turnuvaya katılır, bir turnuvada birçok takım vardır. Başvurunun durumu, karar zamanı ve ret gerekçesi ne takıma ne turnuvaya aittir; ilişkinin kendi özellikleridir. `uq_tournament_teams` aynı başvurunun iki kez yapılmasını engeller. Puan tablosu da bu tablodaki ONAYLANDI takımlardan başlar; böylece henüz maç oynamamış takım 0'larla görünür.
 - **`player_match_stats` (oyuncu × maç).** Gol kralı ve form grafiği maç başına oyuncu verisi ister. `match_results` yalnızca takım skorunu tutar. Gol, asist ve performans puanı oyuncu ile maç arasındaki N:N ilişkinin özellikleridir.
 - **`venue_sports` (saha × spor türü).** Bir saha birden çok spora uygun olabilir (Kapalı Spor Salonu: basketbol + voleybol). `venues` tablosunda virgüllü bir sütun 1NF'i bozardı. Ayrı tablo, saha-spor uyumunun trigger'la (SL007) denetlenmesini ve JOIN ile sorgulanmasını sağlar.
-- **`venue_reservations` (saha randevusu, 22. adım).** Maç dışı kullanım (antrenman vb.) için bir sahanın bir saatlik dilimi bir kullanıcı adına ayrılır. Maç değildir: takımı, turnuvası, sonucu yoktur; bu yüzden `matches` tablosuna sahte bir durumla eklenmedi. İptal edilen randevu silinmez (IPTAL + iptal zamanı), geçmiş korunur.
+- **`venue_reservations` (saha randevusu, 22. adım).** Maç dışı kullanım (antrenman vb.) için bir sahanın bir saatlik dilimi bir kullanıcı adına ayrılır. Maç değildir: takımı, turnuvası, sonucu yoktur; bu yüzden `matches` tablosuna sahte bir durumla eklenmedi. İptal edilen randevu silinmez (IPTAL + iptal zamanı), geçmiş korunur. 23. adımda öğrenci (STUDENT) ve hakem istekleri `BEKLEMEDE` olarak eklenir ve yalnızca yönetici onayıyla (`AKTIF`) slotu doldurur; istek ayrı bir tablo değil, aynı satırın durumudur.
 
 **Tablosu olmayanlar.** Tur, `matches.round_no` sütunudur; turun tarihleri maçlardan GROUP BY ile türetilir. Bay geçen takım, turun maçlarında yer almayan onaylı takımdır (`bayGecenler`). Puan durumu da hiçbir tabloda saklanmaz; her istekte hesaplanır. Türetilebilen veriyi ayrıca saklamak tutarsızlık riski doğururdu (ör. sonuç düzeltilince puan tablosu eski kalırdı).
 
@@ -200,7 +203,7 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 
 | Kısıt | Tablo | Kural |
 |---|---|---|
-| `ck_users_role` | users | Rol yalnızca `ADMIN` veya `REFEREE` |
+| `ck_users_role` | users | Rol `ADMIN`, `REFEREE` ya da `STUDENT` (V13) |
 | `ck_users_username` | users | Kullanıcı adı 3–50 karakter, `[A-Za-z0-9._-]` |
 | `ck_team_players_jersey` | team_players | Forma numarası 0–99 |
 | `ck_team_players_period` | team_players | `left_at` boş ya da `joined_at`'ten sonra/aynı gün |
@@ -222,6 +225,7 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | `ck_venue_reservations_hour` | venue_reservations | Başlangıç tam saat ve 09:00–21:00 arası (takvim dilimleri) |
 | `ck_venue_reservations_purpose` | venue_reservations | Açıklama (kırpılmış) 3–100 karakter |
 | `ck_venue_reservations_cancel` | venue_reservations | İptal zamanı yalnızca ve her zaman IPTAL randevuda dolu |
+| `ck_venue_reservations_review` | venue_reservations | Ret gerekçesi yalnızca reddedilen istekte; bekleyen istekte karar zamanı yok (V13) |
 
 ### 5.2 UNIQUE kısıtları ve tekil indeksler
 
@@ -239,6 +243,7 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | `ux_team_players_active_jersey` | Kısmi indeks: aktif kadroda forma numarası takım içinde tekil |
 | `ux_matches_venue_slot` | Kısmi indeks (`WHERE status <> 'IPTAL'`): aynı saha, tarih ve saatte tek maç |
 | `ux_venue_reservations_slot` | Kısmi indeks (`WHERE status = 'AKTIF'`): aynı saha, tarih ve saatte tek aktif randevu |
+| `ux_venue_reservations_pending_user` | Kısmi indeks (`WHERE status = 'BEKLEMEDE'`): bir kullanıcı aynı saate tek bekleyen istek gönderir (V13) |
 
 Kısmi indeks, kuralın yalnızca ilgili satırlara uygulanmasını sağlar: oyuncunun geçmiş kadro kayıtları ya da iptal edilmiş maçlar tekilliği bozmaz.
 
@@ -471,7 +476,7 @@ JUnit testlerinin dağılımı (38 sınıf):
 
 Proje tanımındaki sekiz temel özelliğin hepsi ve ekstra puanlık sparkline grafiği tamamlandı. Bunlara giriş/roller, otomatik planlama, seriler ve karşılaştırma eklendi.
 
-- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 23 CHECK, 13 UNIQUE/tekil indeks, 12 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
+- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 24 CHECK, 14 UNIQUE/tekil indeks, 12 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
 - **Hesaplamalar.** Puan tablosu ve bütün istatistikler tek SQL sorgularıyla hesaplanıyor. JOIN, GROUP BY, FILTER, ROLLUP/GROUPING SETS, pencere fonksiyonları ve gaps-and-islands gibi PostgreSQL özellikleri kullanıldı. Türetilebilen hiçbir veri (puan, tur, bay) saklanmadığı için tutarsızlık oluşamıyor.
 - **Süreç.** Şema 11 Flyway migration'ıyla adım adım büyüdü. Her adım kendi testleriyle kapandı; son durumda 488 JUnit ve 95 psql testinin hepsi gerçek PostgreSQL'de geçiyor.
 - **Öğrenilenler.** Satırlar arası kuralların CHECK ile değil trigger ile yazılması gerekti. Bu kurallar eşzamanlılıkta advisory lock olmadan güvenli değil. Çok satırlı tutarlılık kuralları ancak DEFERRABLE trigger ile kurulabildi. Hibernate'in otomatik flush'ı, hatanın servis tarafından yakalanabilmesi için yazma sırasını önemli kılıyor.

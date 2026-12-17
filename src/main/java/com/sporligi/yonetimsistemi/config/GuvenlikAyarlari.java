@@ -26,7 +26,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class GuvenlikAyarlari {
 
-    /** Saha randevusu adresleri (GET ve POST): giriş yapmış kullanıcı (22. adım). */
+    /** Saha randevusu adresleri (GET ve POST): giriş yapmış kullanıcı (22–23. adım; ADMIN, REFEREE, STUDENT). */
     static final String[] RANDEVU_ADRESLERI = {"/sahalar/*/randevu", "/randevular", "/randevular/**"};
 
     /** Yalnızca ADMIN'in açabileceği form sayfaları (GET). */
@@ -45,10 +45,11 @@ public class GuvenlikAyarlari {
     SecurityFilterChain guvenlikZinciri(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error", "/giris").permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/error", "/giris", "/kayit").permitAll()
                         .requestMatchers("/mac/*/sonuc").hasAnyRole("ADMIN", "REFEREE")
-                        // 22. adım: saha randevusu giriş yapmış her kullanıcıya açık (ADMIN, REFEREE)
-                        .requestMatchers(RANDEVU_ADRESLERI).hasAnyRole("ADMIN", "REFEREE")
+                        // 23. adım: istek onayı/reddi yalnızca ADMIN; randevu/istek giriş yapmış herkese (ADMIN, REFEREE, STUDENT)
+                        .requestMatchers("/randevular/*/onayla", "/randevular/*/reddet").hasRole("ADMIN")
+                        .requestMatchers(RANDEVU_ADRESLERI).hasAnyRole("ADMIN", "REFEREE", "STUDENT")
                         .requestMatchers(YONETIM_FORMLARI).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))

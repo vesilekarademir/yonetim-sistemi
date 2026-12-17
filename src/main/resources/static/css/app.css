@@ -1216,6 +1216,7 @@ body.sl-body {
 .sl-rol-rozeti { font-weight: 600; letter-spacing: .02em; }
 .sl-rol-admin { background: var(--sl-vurgu); color: var(--sl-koyu); }
 .sl-rol-hakem { background: #e9ecef; color: var(--sl-koyu); }
+.sl-rol-ogrenci { background: var(--sl-cim-acik); color: var(--sl-koyu); }
 /* 1200–1399 px: menü + oturum menüsü tek satıra sığsın diye ana menüde yalnızca metin */
 @media (min-width: 1200px) and (max-width: 1399.98px) {
     .sl-navbar #slMenu > ul:first-child .nav-link .bi { display: none; }

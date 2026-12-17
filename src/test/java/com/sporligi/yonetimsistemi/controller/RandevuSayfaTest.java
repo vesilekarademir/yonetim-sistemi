@@ -68,7 +68,7 @@ class RandevuSayfaTest {
                 TRUNCATE venue_reservations, player_match_stats, match_results, matches, tournament_teams, team_players,
                          tournaments, venues, players, teams, users
                     RESTART IDENTITY CASCADE""");
-        jdbc.update("INSERT INTO users (username, password, role) VALUES ('hakem1', '-', 'REFEREE'), ('hakem2', '-', 'REFEREE'), ('yonetici', '-', 'ADMIN')");
+        jdbc.update("INSERT INTO users (username, password, role) VALUES ('hakem1', '-', 'REFEREE'), ('hakem2', '-', 'REFEREE'), ('yonetici', '-', 'ADMIN'), ('ogrenci1', '-', 'STUDENT')");
         jdbc.update("INSERT INTO teams (name) VALUES ('Takim A'), ('Takim B')");
         jdbc.update("INSERT INTO venues (name) VALUES ('Stad')");
         jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL')");
@@ -97,9 +97,9 @@ class RandevuSayfaTest {
     }
 
     @Test
-    @DisplayName("Kayıt: randevu alınır, haftalık takvime yönlenir; takvimde 'Randevulu' ve sahibi görünür")
+    @DisplayName("Kayıt (yönetici): randevu hemen alınır, haftalık takvime yönlenir; takvimde 'Randevulu' ve sahibi görünür")
     void kayit() throws Exception {
-        mvc.perform(post("/sahalar/1/randevu").with(HAKEM1).with(csrf())
+        mvc.perform(post("/sahalar/1/randevu").with(ADMIN).with(csrf())
                         .param("tarih", "2027-01-10").param("saat", "16:00").param("amac", "Antrenman"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/sahalar/1/takvim?hafta=2027-01-10"))
@@ -107,10 +107,10 @@ class RandevuSayfaTest {
         assertThat(aktifRandevu()).isEqualTo(1);
 
         String hakem = html(HAKEM2, "/sahalar/1/takvim?hafta=2027-01-10");
-        assertThat(hakem).contains("Randevulu", "Antrenman", "(hakem1)");
+        assertThat(hakem).contains("Randevulu", "Antrenman", "(yonetici)");
         String anonim = html(anonymous(), "/sahalar/1/takvim?hafta=2027-01-10");
         assertThat(anonim).contains("Randevulu", "Antrenman", "randevuGirisUyarisi")
-                .doesNotContain("(hakem1)", "sl-takvim-randevu-al", "randevuAlDugmesi");
+                .doesNotContain("(yonetici)", "sl-takvim-randevu-al", "randevuAlDugmesi");
         assertThat(hakem).contains("randevuAlDugmesi").doesNotContain("randevuGirisUyarisi");
         assertThat(html(anonymous(), "/sahalar/takvim?tarih=2027-01-10")).contains("Randevulu");
     }
@@ -156,5 +156,53 @@ class RandevuSayfaTest {
                 .andExpect(flash().attribute("basari", "Randevu iptal edildi; saat yeniden boş."));
         assertThat(aktifRandevu()).isZero();
         assertThat(html(HAKEM1, "/randevular")).contains("İptal").doesNotContain("/randevular/1/iptal");
+    }
+    private static final RequestPostProcessor OGRENCI = user("ogrenci1").roles("STUDENT");
+
+    @Test
+    @DisplayName("Öğrenci: istek gönderir (onay bekler), yönetici bekleyenler bölümünden onaylar; navbar'da sayı rozeti")
+    void ogrenciIstegiVeOnay() throws Exception {
+        assertThat(html(OGRENCI, "/sahalar/1/randevu?tarih=2027-01-11&saat=10:00")).contains("id=\"onayNotu\"", "İstek gönder");
+        mvc.perform(post("/sahalar/1/randevu").with(OGRENCI).with(csrf())
+                        .param("tarih", "2027-01-11").param("saat", "10:00").param("amac", "Futbol antrenmanı"))
+                .andExpect(redirectedUrl("/sahalar/1/takvim?hafta=2027-01-11"))
+                .andExpect(flash().attribute("basari", "İsteğiniz gönderildi: Stad, 11.01.2027 10:00. Yönetici onaylayınca kesinleşir; durumunu Randevularım sayfasında görebilirsiniz."));
+        assertThat(aktifRandevu()).isZero();
+        assertThat(html(OGRENCI, "/randevular")).contains("Onay bekliyor", "Futbol antrenmanı").doesNotContain("bekleyenIstekler");
+        assertThat(html(anonymous(), "/sahalar/1/takvim?hafta=2027-01-11")).doesNotContain("Futbol antrenmanı");
+
+        String admin = html(ADMIN, "/randevular");
+        assertThat(admin).contains("id=\"bekleyenIstekler\"", "Onay bekleyen istekler (1)", "ogrenci1", "Öğrenci",
+                "action=\"/randevular/1/onayla\"", "action=\"/randevular/1/reddet\"", "id=\"bekleyenIstekRozeti\"");
+        mvc.perform(post("/randevular/1/onayla").with(ADMIN).with(csrf()))
+                .andExpect(redirectedUrl("/randevular"))
+                .andExpect(flash().attribute("basari", "İstek onaylandı; randevu kesinleşti. Aynı saatteki diğer istekler reddedildi."));
+        assertThat(aktifRandevu()).isEqualTo(1);
+        assertThat(html(OGRENCI, "/randevular")).contains("Onaylandı");
+        assertThat(html(anonymous(), "/sahalar/1/takvim?hafta=2027-01-11")).contains("Futbol antrenmanı");
+        assertThat(html(ADMIN, "/")).doesNotContain("bekleyenIstekRozeti");
+    }
+
+    @Test
+    @DisplayName("Öğrenci kaydı sayfası: kayıt olur, girişe yönlenir; öğrenci yönetim ekranlarına giremez, onaylayamaz")
+    void ogrenciKaydiVeYetki() throws Exception {
+        assertThat(html(anonymous(), "/giris")).contains("href=\"/kayit\"");
+        assertThat(html(anonymous(), "/kayit")).contains("id=\"kayitFormu\"", "name=\"_csrf\"");
+        mvc.perform(post("/kayit").with(anonymous()).with(csrf())
+                        .param("kullaniciAdi", "yeni.ogr").param("sifre", "gizli-sifre-1").param("sifreTekrar", "gizli-sifre-1"))
+                .andExpect(redirectedUrl("/giris"));
+        assertThat(jdbc.queryForObject("SELECT role FROM users WHERE username = 'yeni.ogr'", String.class)).isEqualTo("STUDENT");
+        String hata = HtmlUtils.htmlUnescape(mvc.perform(post("/kayit").with(anonymous()).with(csrf())
+                        .param("kullaniciAdi", "yeni.ogr").param("sifre", "gizli-sifre-1").param("sifreTekrar", "gizli-sifre-1"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(hata).contains("Bu kullanıcı adı zaten kullanılıyor.");
+
+        for (String yol : new String[]{"/turnuvalar/yeni", "/kullanicilar", "/mac/1/sonuc"}) {
+            assertThat(mvc.perform(get(yol).with(OGRENCI)).andReturn().getResponse().getStatus()).as(yol).isEqualTo(403);
+        }
+        assertThat(mvc.perform(post("/randevular/1/onayla").with(OGRENCI).with(csrf())).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
+        assertThat(mvc.perform(post("/randevular/1/onayla").with(HAKEM1).with(csrf())).andReturn().getResponse().getStatus())
+                .isEqualTo(403);
     }
 }

@@ -108,13 +108,13 @@
 <a th:fragment="randevuAlBaglantisi(sahaId, gun, saat)" class="sl-takvim-randevu-al"
    th:href="@{/sahalar/{id}/randevu(id=${sahaId},tarih=${gun},saat=${#temporals.format(saat, 'HH:mm')})}"
    th:title="|Bu saati ayır: ${#temporals.format(gun, 'dd.MM.yyyy')} ${#temporals.format(saat, 'HH:mm')}|">
-    <i class="bi bi-plus-circle"></i> Randevu al
+    <i class="bi bi-plus-circle"></i> <span th:text="${#authorization.expression('hasRole(''ADMIN'')')} ? 'Randevu al' : 'İstek gönder'">Randevu al</span>
 </a>
 
 <!-- Randevu durumu rozeti (liste) -->
 <span th:fragment="randevuDurumu(r)" class="badge rounded-pill"
-      th:classappend="${r.durum == 'IPTAL'} ? 'text-bg-secondary' : (${r.gecmis} ? 'text-bg-light border' : 'sl-rozet-randevu')"
-      th:text="${r.durum == 'IPTAL'} ? 'İptal' : (${r.gecmis} ? 'Geçti' : 'Aktif')">Aktif</span>
+      th:classappend="${r.durum == 'IPTAL'} ? 'text-bg-secondary' : (${r.durum == 'REDDEDILDI'} ? 'text-bg-danger' : (${r.gecmis} ? 'text-bg-light border' : (${r.durum == 'BEKLEMEDE'} ? 'text-bg-warning' : 'sl-rozet-randevu')))"
+      th:text="${r.durum == 'IPTAL'} ? 'İptal' : (${r.durum == 'REDDEDILDI'} ? 'Reddedildi' : (${r.durum == 'BEKLEMEDE'} ? (${r.gecmis} ? 'Yanıtsız kaldı' : 'Onay bekliyor') : (${r.gecmis} ? 'Geçti' : 'Onaylandı')))">Onaylandı</span>
 
 <!-- ============================================================ futbol teması (v1.1) -->
 
@@ -180,5 +180,5 @@
 
 <!-- ============================================================ rol rozeti (20. adım) -->
 <span th:fragment="rolRozeti(rol)" class="badge sl-rol-rozeti"
-      th:classappend="${rol == 'ADMIN'} ? 'sl-rol-admin' : 'sl-rol-hakem'"
-      th:text="${rol == 'ADMIN'} ? 'Yönetici' : 'Hakem'">Yönetici</span>
+      th:classappend="${rol == 'ADMIN'} ? 'sl-rol-admin' : (${rol == 'STUDENT'} ? 'sl-rol-ogrenci' : 'sl-rol-hakem')"
+      th:text="${rol == 'ADMIN'} ? 'Yönetici' : (${rol == 'STUDENT'} ? 'Öğrenci' : 'Hakem')">Yönetici</span>

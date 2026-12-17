@@ -111,10 +111,14 @@
                         <span sec:authentication="name">kullanici</span>
                         <th:block sec:authorize="hasRole('ADMIN')"><span th:replace="~{fragments/bilesenler :: rolRozeti('ADMIN')}"></span></th:block>
                         <th:block sec:authorize="hasRole('REFEREE')"><span th:replace="~{fragments/bilesenler :: rolRozeti('REFEREE')}"></span></th:block>
+                        <th:block sec:authorize="hasRole('STUDENT')"><span th:replace="~{fragments/bilesenler :: rolRozeti('STUDENT')}"></span></th:block>
+                        <span th:if="${bekleyenIstek != null and bekleyenIstek > 0}" class="badge rounded-pill text-bg-warning" id="bekleyenIstekRozeti"
+                              th:text="${bekleyenIstek}" th:title="|${bekleyenIstek} randevu isteği onay bekliyor|">1</span>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li>
-                            <a class="dropdown-item" th:href="@{/randevular}"><i class="bi bi-bookmark-check"></i> Randevularım</a>
+                            <a class="dropdown-item" th:href="@{/randevular}"><i class="bi bi-bookmark-check"></i> Randevularım
+                                <span th:if="${bekleyenIstek != null and bekleyenIstek > 0}" class="badge rounded-pill text-bg-warning ms-1" th:text="|${bekleyenIstek} onay bekliyor|">1</span></a>
                         </li>
                         <li sec:authorize="hasRole('ADMIN')">
                             <a class="dropdown-item" th:href="@{/kullanicilar}"><i class="bi bi-person-gear"></i> Kullanıcılar</a>

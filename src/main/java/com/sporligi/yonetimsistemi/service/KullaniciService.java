@@ -54,11 +54,21 @@ public class KullaniciService {
             throw new BusinessRuleException(AD_KULLANILIYOR);
         }
         sifreDenetle(sifre);
-        if (!User.ADMIN.equals(rol) && !User.REFEREE.equals(rol)) {
+        if (!User.ADMIN.equals(rol) && !User.REFEREE.equals(rol) && !User.STUDENT.equals(rol)) {
             throw new IllegalArgumentException("Geçersiz rol: " + rol);
         }
         return userRepository.saveAndFlush(User.builder()
                 .username(ad).password(sifreKodlayici.encode(sifre)).role(rol).active(true).build());
+    }
+
+    public static final String SIFRE_ESLESMIYOR = "Şifreler aynı değil.";
+
+    /** Öğrenci kendisi kaydolur (23. adım): rol her zaman STUDENT; yalnızca randevu isteği gönderebilir. */
+    public User ogrenciKaydi(String kullaniciAdi, String sifre, String sifreTekrar) {
+        if (sifre != null && !sifre.equals(sifreTekrar)) {
+            throw new BusinessRuleException(SIFRE_ESLESMIYOR);
+        }
+        return olustur(kullaniciAdi, sifre, User.STUDENT);
     }
 
     public void sifreSifirla(long id, String yeniSifre) {

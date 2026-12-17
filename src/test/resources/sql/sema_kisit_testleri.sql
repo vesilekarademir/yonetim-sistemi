@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) 13 (V10 VIEW) ve 22 (V12 saha randevuları) kısıt, trigger ve VIEW testleri.
+-- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) 13 (V10 VIEW) 22 (V12 saha randevuları) ve 23 (V13 randevu istekleri) kısıt, trigger ve VIEW testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -210,6 +210,17 @@ SELECT pg_temp.t(106,'Randevu V12','Buçuklu saat 10:30',                       
 SELECT pg_temp.t(107,'Randevu V12','09–21 dışı: 22:00',                                      'ck_venue_reservations_hour', pg_temp.r(9001,'2026-12-25','22:00'));
 SELECT pg_temp.t(108,'Randevu V12','IPTAL ama iptal zamanı boş',                             'ck_venue_reservations_cancel', 'INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status) VALUES (9001, ''2026-12-25'', ''10:00'', ''Test randevu'', 9001, ''IPTAL'')');
 SELECT pg_temp.t(109,'Randevu V12','İptal edilmiş randevu maçlı dilimde tutulabilir; AKTIF yapılamaz', 'SL011', pg_temp.r(9001,'2026-12-23','15:00','IPTAL') || '; UPDATE venue_reservations SET status = ''AKTIF'', cancelled_at = NULL WHERE reservation_date = ''2026-12-23''');
+
+-- ---------------- Randevu istekleri (V13: STUDENT, BEKLEMEDE/REDDEDILDI) ----------------
+SELECT pg_temp.t(110,'İstek V13','STUDENT rolü (öğrenci)',                                'OK',    'INSERT INTO users (id, username, password, role) VALUES (9002, ''test_ogrenci'', ''-'', ''STUDENT''), (9003, ''test_ogrenci2'', ''-'', ''STUDENT'')');
+SELECT pg_temp.t(111,'İstek V13','Geçersiz rol',                                          'ck_users_role', 'INSERT INTO users (username, password, role) VALUES (''test_x'', ''-'', ''VELI'')');
+SELECT pg_temp.t(112,'İstek V13','Bekleyen istek maçlı dilime yazılabilir (slotu doldurmaz)', 'OK',  'INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status) VALUES (9001, ''2026-12-23'', ''15:00'', ''Istek'', 9002, ''BEKLEMEDE'')');
+SELECT pg_temp.t(113,'İstek V13','Aynı öğrenci aynı saate ikinci bekleyen istek',           'ux_venue_reservations_pending_user', 'INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status) VALUES (9001, ''2026-12-23'', ''15:00'', ''Istek'', 9002, ''BEKLEMEDE'')');
+SELECT pg_temp.t(114,'İstek V13','Başka öğrenci aynı saate istek',                          'OK',    'INSERT INTO venue_reservations (venue_id, reservation_date, start_time, purpose, user_id, status) VALUES (9001, ''2026-12-23'', ''15:00'', ''Istek'', 9003, ''BEKLEMEDE'')');
+SELECT pg_temp.t(115,'İstek V13','Maçlı dilimdeki istek onaylanır (AKTIF)',                 'SL011', 'UPDATE venue_reservations SET status = ''AKTIF'', reviewed_at = now() WHERE user_id = 9002');
+SELECT pg_temp.t(116,'İstek V13','Bekleyen istekte gerekçe',                               'ck_venue_reservations_review', 'UPDATE venue_reservations SET review_note = ''x'' WHERE user_id = 9002');
+SELECT pg_temp.t(117,'İstek V13','Ret gerekçeyle',                                          'OK',    'UPDATE venue_reservations SET status = ''REDDEDILDI'', review_note = ''Saha dolu'', reviewed_at = now(), reviewed_by = 9001 WHERE user_id = 9002');
+SELECT pg_temp.t(118,'İstek V13','Geçersiz durum ONAY',                                     'ck_venue_reservations_status', 'UPDATE venue_reservations SET status = ''ONAY'' WHERE user_id = 9003');
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,

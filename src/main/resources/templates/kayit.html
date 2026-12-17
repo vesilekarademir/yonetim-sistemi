@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Öğrenci kaydı (23. adım). Hesap STUDENT rolüyle açılır; öğrenci yalnızca saha randevusu isteği gönderir. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'giris')}">
+<head>
+    <title>Öğrenci Kaydı · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="row justify-content-center">
+        <div class="col-lg-4 col-md-6">
+            <div class="sl-sayfa-baslik">
+                <h1>Öğrenci Kaydı</h1>
+                <p>Hesap açan öğrenci saha randevusu isteği gönderir; istek yönetici onaylayınca kesinleşir.</p>
+            </div>
+            <div class="sl-kart">
+                <div class="sl-kart-govde">
+                    <div th:if="${formHatasi}" class="alert sl-flash sl-flash-hata" role="alert" id="kayitHatasi">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <div th:text="${formHatasi}">Hata</div>
+                    </div>
+                    <form th:action="@{/kayit}" method="post" class="sl-form" id="kayitFormu" novalidate>
+                        <div class="mb-3">
+                            <label for="kullaniciAdi" class="form-label">Kullanıcı adı</label>
+                            <input type="text" id="kullaniciAdi" name="kullaniciAdi" class="form-control" maxlength="50"
+                                   autocomplete="username" required autofocus th:value="${kullaniciAdi}">
+                            <div class="form-text">3–50 karakter: harf (Türkçe karakter olmadan), rakam, nokta, alt çizgi, tire.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="sifre" class="form-label">Şifre</label>
+                            <input type="password" id="sifre" name="sifre" class="form-control"
+                                   autocomplete="new-password" minlength="8" required>
+                            <div class="form-text">En az 8 karakter.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="sifreTekrar" class="form-label">Şifre (tekrar)</label>
+                            <input type="password" id="sifreTekrar" name="sifreTekrar" class="form-control"
+                                   autocomplete="new-password" minlength="8" required>
+                        </div>
+                        <div class="sl-form-butonlar">
+                            <a th:href="@{/giris}" class="btn btn-outline-secondary">Girişe dön</a>
+                            <button type="submit" class="btn btn-sl-ana"><i class="bi bi-person-plus"></i> Kayıt ol</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>
