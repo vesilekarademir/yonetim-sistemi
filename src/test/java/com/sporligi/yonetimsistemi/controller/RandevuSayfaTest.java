@@ -109,7 +109,9 @@ class RandevuSayfaTest {
         String hakem = html(HAKEM2, "/sahalar/1/takvim?hafta=2027-01-10");
         assertThat(hakem).contains("Randevulu", "Antrenman", "(hakem1)");
         String anonim = html(anonymous(), "/sahalar/1/takvim?hafta=2027-01-10");
-        assertThat(anonim).contains("Randevulu", "Antrenman").doesNotContain("(hakem1)", "sl-takvim-randevu-al");
+        assertThat(anonim).contains("Randevulu", "Antrenman", "randevuGirisUyarisi")
+                .doesNotContain("(hakem1)", "sl-takvim-randevu-al", "randevuAlDugmesi");
+        assertThat(hakem).contains("randevuAlDugmesi").doesNotContain("randevuGirisUyarisi");
         assertThat(html(anonymous(), "/sahalar/takvim?tarih=2027-01-10")).contains("Randevulu");
     }
 

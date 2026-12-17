@@ -29,6 +29,9 @@
                     <option th:each="s : ${sahalar}" th:value="${s.id}" th:text="${s.name}" th:selected="${s.id == saha.id}">Saha</option>
                 </select>
                 <input type="hidden" name="hafta" th:value="${pazartesi}">
+                <a sec:authorize="isAuthenticated()" th:href="@{/sahalar/{id}/randevu(id=${saha.id})}" class="btn btn-sm btn-sl-vurgu text-nowrap" id="randevuAlDugmesi">
+                    <i class="bi bi-bookmark-plus"></i> Randevu al
+                </a>
             </form>
         </div>
         <div class="sl-kart-govde d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -70,7 +73,8 @@
             </table>
         </div>
         <div class="sl-kart-alt sl-lejant">
-            <span>Maç başladığı saatin satırında görünür (14:30 → 14:00) · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · iptal edilen maçlar ve randevular slotu boşaltır · giriş yapan kullanıcı boş saatte "Randevu al" ile sahayı ayırabilir</span>
+            <span sec:authorize="!isAuthenticated()" id="randevuGirisUyarisi"><i class="bi bi-info-circle"></i> Saha randevusu almak için <a th:href="@{/giris}">giriş yapın</a> (yönetici ya da hakem hesabı).</span>
+            <span>Maç başladığı saatin satırında görünür (14:30 → 14:00) · gri hücre: boş slot · sol kenar rengi turnuvayı gösterir · iptal edilen maçlar ve randevular slotu boşaltır · giriş yapan kullanıcı boş saatte "Randevu al" ile sahayı bir saatliğine ayırabilir</span>
         </div>
     </section>
 </main>
