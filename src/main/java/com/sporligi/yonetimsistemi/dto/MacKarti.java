@@ -30,4 +30,7 @@ public interface MacKarti {
 
     /** Sıradaki maç için: tarihi geçmiş ama sonucu henüz girilmemiş. */
     Boolean getGecikti();
+
+    /** Yalnızca takimSiradakiMaclari doldurur (Profilim: maç hangi turnuvada). */
+    String getTurnuva();
 }

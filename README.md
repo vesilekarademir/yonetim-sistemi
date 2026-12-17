@@ -122,7 +122,7 @@ Yalnızca o terminal için: `$env:DB_PASSWORD = "..."`, `$env:ADMIN_USERNAME = "
 |---|---|
 | Girişsiz ziyaretçi | Bütün sayfaları görüntüler (puan durumu, fikstür, istatistikler, takımlar, oyuncular, sahalar). Takvimde randevulu saatleri görür, randevu alamaz. Yönetim düğmelerini görmez. |
 | **REFEREE** (hakem) | Görüntüleme + maç sonucu ve oyuncu istatistiği girişi/düzeltmesi (`/mac/{id}/sonuc`), saha randevusu isteği (yönetici onayıyla) ve kendi randevusunu iptal etme (`/randevular`). |
-| **STUDENT** (öğrenci) | `/kayit` ile kendisi kaydolur. Görüntüleme + saha randevusu isteği gönderme; istek yönetici onaylayınca kesinleşir (`/randevular`). Öğrenci numarasıyla bir oyuncuya bağlanır (yönetici onayı); `/profilim`de takımını, kadrosunu, maçlarını ve kendi istatistiklerini görür. |
+| **STUDENT** (öğrenci) | `/kayit` ile kendisi kaydolur. Görüntüleme + saha randevusu isteği gönderme; istek yönetici onaylayınca kesinleşir (`/randevular`). Öğrenci numarasıyla bir oyuncuya bağlanır (yönetici onayı); `/profilim`de takımını, kadrosunu, maçlarını ve kendi istatistiklerini görür. Giriş yapınca doğrudan bu sayfa açılır; en üstte takımının sıradaki maçları (tarih, saat, saha) görünür. |
 | **ADMIN** (yönetici) | Her şey: turnuva, başvuru, fikstür, planlama, takım, oyuncu, transfer, saha, kullanıcı yönetimi, randevu isteklerini onaylama/reddetme; yöneticinin kendi randevusu hemen kesinleşir. |
 
 - Yetkisiz bir yönetim adresi elle açılırsa girişsiz kullanıcı giriş sayfasına, yetkisi yetmeyen kullanıcı Türkçe 403 sayfasına gider.

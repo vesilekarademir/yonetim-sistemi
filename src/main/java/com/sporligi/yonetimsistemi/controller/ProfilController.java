@@ -26,8 +26,13 @@ public class ProfilController {
     private final OyuncuBaglantiService baglantiService;
     private final OyuncuService oyuncuService;
     private final TakimService takimService;
+    private final com.sporligi.yonetimsistemi.repository.StandingRepository standingRepository;
+    private final java.time.Clock clock;
 
-    public ProfilController(OyuncuBaglantiService baglantiService, OyuncuService oyuncuService, TakimService takimService) {
+    public ProfilController(OyuncuBaglantiService baglantiService, OyuncuService oyuncuService, TakimService takimService,
+                            com.sporligi.yonetimsistemi.repository.StandingRepository standingRepository, java.time.Clock clock) {
+        this.standingRepository = standingRepository;
+        this.clock = clock;
         this.baglantiService = baglantiService;
         this.oyuncuService = oyuncuService;
         this.takimService = takimService;
@@ -52,6 +57,8 @@ public class ProfilController {
                 model.addAttribute("takim", takimService.bul(aktif.getTeamId()).orElseThrow());
                 model.addAttribute("aktifKadro", takimService.aktifKadro(aktif.getTeamId()));
                 model.addAttribute("sonMaclar", takimService.sonMaclar(aktif.getTeamId()));
+                model.addAttribute("siradakiMaclar",
+                        standingRepository.takimSiradakiMaclari(aktif.getTeamId(), java.time.LocalDate.now(clock)));
                 model.addAttribute("hesapliOyuncular", baglantiService.hesapliOyuncular());
             }
         }

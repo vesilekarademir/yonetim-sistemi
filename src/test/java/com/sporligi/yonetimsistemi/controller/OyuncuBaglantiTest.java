@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders;
 import org.springframework.web.util.HtmlUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -178,5 +179,27 @@ class OyuncuBaglantiTest {
                 .param("ogrenciNo", "1001")).andReturn().getResponse().getStatus()).isEqualTo(403);
         assertThat(mvc.perform(post("/kullanicilar/2/baglanti-onayla").with(OGRENCI1).with(csrf()))
                 .andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
+    @Test
+    @DisplayName("Giriş: öğrenci doğrudan Profilim'e gider, diğerleri ana sayfaya; Profilim'de takımın sıradaki maçı ve 'Takımım' menüsü")
+    void girisVeSiradakiMac() throws Exception {
+        kullaniciService.ogrenciKaydi("ogr.giris", "gizli-sifre-1", "gizli-sifre-1", "1001");
+        service.onayla(jdbc.queryForObject("SELECT id FROM users WHERE username = 'ogr.giris'", Long.class));
+        mvc.perform(SecurityMockMvcRequestBuilders.formLogin("/giris").userParameter("kullaniciAdi").passwordParam("sifre")
+                        .user("ogr.giris").password("gizli-sifre-1"))
+                .andExpect(redirectedUrl("/profilim"));
+
+        jdbc.update("INSERT INTO teams (name) VALUES ('Takim B')");
+        jdbc.update("INSERT INTO venues (name) VALUES ('Stad')");
+        jdbc.update("INSERT INTO venue_sports (venue_id, sport_type) VALUES (1, 'FUTBOL')");
+        jdbc.update("INSERT INTO tournaments (name, sport_type, start_date, end_date) VALUES ('Bahar Ligi', 'FUTBOL', '2030-01-01', '2030-12-31')");
+        jdbc.update("INSERT INTO tournament_teams (tournament_id, team_id, status) VALUES (1, 1, 'ONAYLANDI'), (1, 2, 'ONAYLANDI')");
+        jdbc.update("""
+                INSERT INTO matches (tournament_id, round_no, home_team_id, away_team_id, venue_id, match_date, match_time, status)
+                VALUES (1, 1, 2, 1, 1, '2030-03-05', '15:30', 'PLANLANDI')""");
+        String profil = html(user("ogr.giris").roles("STUDENT"), "/profilim");
+        assertThat(profil).contains("id=\"siradakiMaclarim\"", "Takim B", "05.03.2030", "15:30", "Stad", "Bahar Ligi · Tur 1",
+                "id=\"navProfilim\"", "Takımım");
+        assertThat(html(ADMIN, "/")).doesNotContain("id=\"navProfilim\"");
     }
 }

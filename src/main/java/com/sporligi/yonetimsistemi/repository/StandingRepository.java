@@ -97,4 +97,25 @@ public interface StandingRepository extends Repository<Tournament, Long> {
              LIMIT 4
             """)
     List<MacKarti> sonSonuclar(@Param("turnuvaId") Long turnuvaId);
+    /**
+     * Profilim "Sıradaki maçlarım" (24. adım): takımın PLANLANDI maçları, bütün turnuvalarda. Önce bugün ve
+     * sonrası (en erken önce), sonra tarihi geçmiş ama sonucu girilmemiş olanlar ("gecikti").
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT m.id AS "matchId", m.round_no AS "roundNo",
+                   ev.name AS "evTakim", dep.name AS "depTakim",
+                   CAST(NULL AS INTEGER) AS "evSkor", CAST(NULL AS INTEGER) AS "depSkor",
+                   m.match_date AS "matchDate", m.match_time AS "matchTime",
+                   v.name AS "saha", (m.match_date < :bugun) AS "gecikti", t.name AS "turnuva"
+              FROM matches m
+              JOIN tournaments t ON t.id = m.tournament_id
+              JOIN teams ev  ON ev.id  = m.home_team_id
+              JOIN teams dep ON dep.id = m.away_team_id
+              JOIN venues v  ON v.id   = m.venue_id
+             WHERE :takimId IN (m.home_team_id, m.away_team_id)
+               AND m.status = 'PLANLANDI'
+             ORDER BY (m.match_date < :bugun), m.match_date, m.match_time, m.id
+             LIMIT 3
+            """)
+    List<MacKarti> takimSiradakiMaclari(@Param("takimId") Long takimId, @Param("bugun") LocalDate bugun);
 }

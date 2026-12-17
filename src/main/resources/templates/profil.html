@@ -63,6 +63,25 @@
             </div>
         </section>
 
+        <section class="sl-kart mb-3" id="siradakiMaclarim" th:if="${aktifKayit != null}">
+            <div class="sl-kart-baslik"><h2><i class="bi bi-alarm"></i> Sıradaki maçlarım</h2></div>
+            <div class="sl-kart-govde sl-bos" th:if="${#lists.isEmpty(siradakiMaclar)}">Takımınızın planlanmış maçı yok.</div>
+            <a class="sl-siradaki" th:each="m : ${siradakiMaclar}" th:href="@{/mac/{id}(id=${m.matchId})}" title="Maç detayı">
+                <span class="sl-tur-mac sl-skorbord">
+                    <span class="sl-takim-ev" th:text="${m.evTakim}">Ev</span>
+                    <span class="sl-skor">vs</span>
+                    <span class="sl-takim-dep" th:text="${m.depTakim}">Deplasman</span>
+                    <span class="sl-mac-bilgi">
+                        <span><i class="bi bi-calendar-event"></i> <span th:text="${#temporals.format(m.matchDate, 'dd.MM.yyyy EEEE', new java.util.Locale('tr'))}">12.12.2026</span></span>
+                        <span><i class="bi bi-clock"></i> <span th:text="${#temporals.format(m.matchTime, 'HH:mm')}">14:00</span></span>
+                        <span><i class="bi bi-geo-alt"></i> <span th:text="${m.saha}">Saha</span></span>
+                        <span th:text="|${m.turnuva} · Tur ${m.roundNo}|">Lig · Tur 6</span>
+                        <span class="sl-durum-rozeti sl-basvuru-beklemede" th:if="${m.gecikti}"><i class="bi bi-hourglass-split"></i> Sonuç bekleniyor</span>
+                    </span>
+                </span>
+            </a>
+        </section>
+
         <div class="row g-3 mb-3" th:if="${aktifKayit != null}">
             <div class="col-lg-7">
                 <section th:replace="~{takim/detay :: aktifKadroKarti}"></section>

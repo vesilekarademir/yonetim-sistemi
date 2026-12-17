@@ -9,6 +9,9 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 
 /**
  * Erişim kuralları (20. adım).
@@ -60,6 +63,7 @@ public class GuvenlikAyarlari {
                         .loginProcessingUrl("/giris")
                         .usernameParameter("kullaniciAdi")
                         .passwordParameter("sifre")
+                        .successHandler(girisSonrasi())
                         .failureHandler((istek, yanit, hata) -> yanit.sendRedirect(istek.getContextPath()
                                 + (hata instanceof DisabledException ? "/giris?pasif" : "/giris?hata")))
                         .permitAll())
@@ -68,6 +72,23 @@ public class GuvenlikAyarlari {
                         .logoutSuccessUrl("/giris?cikis")
                         .permitAll());
         return http.build();
+    }
+
+    /**
+     * Girişten sonra: korumalı bir adresten gelindiyse oraya döner; yoksa öğrenci doğrudan Profilim'e
+     * (takımı, sıradaki maçları, istatistikleri), diğerleri ana sayfaya gider (24. adım).
+     */
+    private static AuthenticationSuccessHandler girisSonrasi() {
+        SavedRequestAwareAuthenticationSuccessHandler varsayilan = new SavedRequestAwareAuthenticationSuccessHandler();
+        HttpSessionRequestCache onbellek = new HttpSessionRequestCache();
+        return (istek, yanit, kimlik) -> {
+            boolean ogrenci = kimlik.getAuthorities().stream().anyMatch(a -> "ROLE_STUDENT".equals(a.getAuthority()));
+            if (ogrenci && onbellek.getRequest(istek, yanit) == null) {
+                yanit.sendRedirect(istek.getContextPath() + "/profilim");
+                return;
+            }
+            varsayilan.onAuthenticationSuccess(istek, yanit, kimlik);
+        };
     }
 
     @Bean
