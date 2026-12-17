@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- Profilim (24. adım, yalnızca STUDENT): oyuncu bağlantısı durumu; onaylıysa takım, kadro, son maçlar ve
+     kendi istatistikleri. Kartlar oyuncu/detay ve takim/detay şablonlarından th:fragment olarak gelir. -->
+<html lang="tr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: sayfa(~{::title}, ~{::main}, 'profil')}">
+<head>
+    <title>Profilim · Amatör Spor Ligi</title>
+</head>
+<body>
+<main>
+    <div class="sl-sayfa-baslik">
+        <h1>Profilim</h1>
+        <p th:text="|${kullanici.username} · öğrenci hesabı|">ogrenci · öğrenci hesabı</p>
+    </div>
+
+    <!-- Bağlantı yok, bekliyor ya da reddedildi -->
+    <section class="sl-kart mb-3" id="baglantiDurumu" th:unless="${kullanici.playerLinkStatus == 'ONAYLANDI'}">
+        <div class="sl-kart-govde">
+            <div th:if="${kullanici.playerLinkStatus == 'BEKLEMEDE'}" class="alert sl-flash mb-3" id="baglantiBekliyor">
+                <i class="bi bi-hourglass-split"></i>
+                <div th:text="|${kullanici.player.firstName} ${kullanici.player.lastName} (no ${kullanici.player.studentNumber}) oyuncusuna bağlantı isteğiniz yönetici onayı bekliyor.|">Bekliyor</div>
+            </div>
+            <div th:if="${kullanici.playerLinkStatus == 'REDDEDILDI'}" class="alert sl-flash sl-flash-hata mb-3" id="baglantiReddedildi">
+                <i class="bi bi-x-circle"></i>
+                <div>Oyuncu bağlantı isteğiniz reddedildi. Numaranızı kontrol edip yeniden isteyebilir ya da yöneticiyle görüşebilirsiniz.</div>
+            </div>
+            <p th:if="${kullanici.playerLinkStatus == null}" class="sl-aciklama">
+                Hesabınız henüz bir oyuncuya bağlı değil. Bir takımın oyuncusuysanız öğrenci numaranızı yazın;
+                yönetici onaylayınca takımınızı, kadronuzu, maçlarınızı ve kendi istatistiklerinizi burada görürsünüz.
+            </p>
+            <form th:action="@{/profilim/baglanti}" method="post" class="sl-form d-flex gap-2 align-items-end flex-wrap" id="baglantiFormu">
+                <div>
+                    <label for="ogrenciNo" class="form-label">Öğrenci numarası</label>
+                    <input type="text" id="ogrenciNo" name="ogrenciNo" class="form-control" maxlength="20" inputmode="numeric" required>
+                </div>
+                <button type="submit" class="btn btn-sl-ana">
+                    <i class="bi bi-link-45deg"></i>
+                    <span th:text="${kullanici.playerLinkStatus == 'BEKLEMEDE'} ? 'İsteği değiştir' : 'Bağlantı iste'">Bağlantı iste</span>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Onaylı bağlantı: oyuncu, takım ve istatistikler -->
+    <th:block th:if="${kullanici.playerLinkStatus == 'ONAYLANDI'}">
+        <section class="sl-kart mb-3" id="oyuncuKarti">
+            <div class="sl-kart-baslik">
+                <div>
+                    <h2 class="sl-detay-baslik" th:text="|${oyuncu.firstName} ${oyuncu.lastName}|">Oyuncu</h2>
+                    <div class="sl-aciklama">
+                        <th:block th:if="${aktifKayit != null}">
+                            <i class="bi bi-people"></i>
+                            <a th:href="@{/takimlar/{id}(id=${aktifKayit.teamId})}" th:text="${aktifKayit.takim}" id="profilTakim">Takım</a>
+                            <span th:if="${aktifKayit.forma != null}" th:text="|· #${aktifKayit.forma}|">· #10</span>
+                        </th:block>
+                        <span th:if="${aktifKayit == null}">Şu an bir takımın kadrosunda değilsiniz.</span>
+                        <span th:text="|· öğrenci no ${oyuncu.studentNumber}|">· no</span>
+                    </div>
+                </div>
+                <a th:href="@{/oyuncular/{id}(id=${oyuncu.id})}" class="btn btn-outline-secondary">
+                    <i class="bi bi-person-badge"></i> Oyuncu sayfam
+                </a>
+            </div>
+        </section>
+
+        <div class="row g-3 mb-3" th:if="${aktifKayit != null}">
+            <div class="col-lg-7">
+                <section th:replace="~{takim/detay :: aktifKadroKarti}"></section>
+            </div>
+            <div class="col-lg-5">
+                <section th:replace="~{takim/detay :: sonMaclarKarti}"></section>
+            </div>
+        </div>
+
+        <section th:replace="~{oyuncu/detay :: formGrafigiKarti}"></section>
+        <section th:replace="~{oyuncu/detay :: sezonToplamlariKarti}"></section>
+        <section th:replace="~{oyuncu/detay :: macIstatistikleriKarti}"></section>
+    </th:block>
+</main>
+</body>
+</html>

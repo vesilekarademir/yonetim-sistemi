@@ -26,9 +26,12 @@ public class TakimController {
     private static final String FORM = "takim/form";
 
     private final TakimService takimService;
+    private final com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService;
 
-    public TakimController(TakimService takimService) {
+    public TakimController(TakimService takimService,
+                           com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService) {
         this.takimService = takimService;
+        this.baglantiService = baglantiService;
     }
 
     /** Eski adres (8. adımdan kalma bağlantılar için). */
@@ -73,6 +76,7 @@ public class TakimController {
         Team t = takimService.bul(id).orElseThrow(() -> bulunamadi(id));
         model.addAttribute("takim", t);
         model.addAttribute("aktifKadro", takimService.aktifKadro(id));
+        model.addAttribute("hesapliOyuncular", baglantiService.hesapliOyuncular());
         model.addAttribute("kadroGecmisi", takimService.kadroGecmisi(id));
         model.addAttribute("turnuvalar", takimService.turnuvalari(id));
         model.addAttribute("sonMaclar", takimService.sonMaclar(id));

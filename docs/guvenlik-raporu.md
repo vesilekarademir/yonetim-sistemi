@@ -4,7 +4,7 @@ Amatör Spor Ligi Yönetim Sistemi · Spring Boot 4 + PostgreSQL 17 · v1.1
 
 ## 1. Veritabanı tabloları
 
-Şema yalnızca Flyway migration'larıyla kurulur (V1–V13); uygulama `ddl-auto=validate` ile açılır, yani Hibernate tabloya dokunmaz, yalnızca uyumu denetler.
+Şema yalnızca Flyway migration'larıyla kurulur (V1–V14); uygulama `ddl-auto=validate` ile açılır, yani Hibernate tabloya dokunmaz, yalnızca uyumu denetler.
 
 | Tablo | İçerik | Önemli kısıtlar |
 |---|---|---|
@@ -35,7 +35,7 @@ Ayrıca bir VIEW var: `v_takim_mac_sonuclari` (her oynanmış maç için ev ve d
 - Oturum **yalnızca çerezle** izlenir (`server.servlet.session.tracking-modes=cookie`); oturum kimliği URL'e (`;jsessionid=…`) hiç eklenmez, bu sayede link paylaşılarak sızamaz.
 - Girişte oturum kimliği yenilenir (Spring Security'nin varsayılan **session fixation** koruması). Çerez `HttpOnly`'dir, JavaScript okuyamaz.
 - Çıkış yalnızca POST ile yapılır (`/cikis`); oturum geçersiz kılınır ve güvenlik bağlamı temizlenir.
-- Rol tabanlı yetki: girişsiz kullanıcı yalnızca okur, REFEREE sonuç ve istatistik girer, STUDENT (kendisi kaydolur) saha randevusu ister; hakem ve öğrenci istekleri ADMIN onaylayınca kesinleşir, ADMIN her şeyi yapar. Kural "varsayılan kapalı"dır: listede olmayan her POST ADMIN ister. Yetkisiz istek Türkçe 403 sayfasına gider. 66 senaryoluk `ErisimMatrisiTest` her adres × rol birleşimini denetler.
+- Rol tabanlı yetki: girişsiz kullanıcı yalnızca okur, REFEREE sonuç ve istatistik girer, STUDENT (kendisi kaydolur) saha randevusu ister ve yönetici onayıyla bir oyuncuya bağlanıp kendi istatistiklerini görür; hakem ve öğrenci istekleri ADMIN onaylayınca kesinleşir, ADMIN her şeyi yapar. Kural "varsayılan kapalı"dır: listede olmayan her POST ADMIN ister. Yetkisiz istek Türkçe 403 sayfasına gider. 66 senaryoluk `ErisimMatrisiTest` her adres × rol birleşimini denetler.
 
 ### SQL injection önlemi
 - Kodda kullanıcı girdisiyle birleştirilen (string concatenation) **hiçbir SQL yok**. 64 native SQL sorgusunun tamamı Spring Data `@Query` içinde **adlandırılmış parametrelerle** (`:turnuvaId`) yazılır; değerler PostgreSQL'e `PreparedStatement` parametresi olarak gider ve SQL metninin parçası olamaz.

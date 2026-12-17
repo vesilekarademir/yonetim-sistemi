@@ -50,6 +50,8 @@ public class GuvenlikAyarlari {
                         // 23. adım: istek onayı/reddi yalnızca ADMIN; randevu/istek giriş yapmış herkese (ADMIN, REFEREE, STUDENT)
                         .requestMatchers("/randevular/*/onayla", "/randevular/*/reddet").hasRole("ADMIN")
                         .requestMatchers(RANDEVU_ADRESLERI).hasAnyRole("ADMIN", "REFEREE", "STUDENT")
+                        // 24. adım: Profilim ve oyuncu bağlantı isteği yalnızca öğrenciye
+                        .requestMatchers("/profilim", "/profilim/**").hasRole("STUDENT")
                         .requestMatchers(YONETIM_FORMLARI).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().hasRole("ADMIN"))

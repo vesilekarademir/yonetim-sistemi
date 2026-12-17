@@ -30,18 +30,23 @@ public class KayitController {
     public String kaydol(@RequestParam(required = false) String kullaniciAdi,
                          @RequestParam(required = false) String sifre,
                          @RequestParam(required = false) String sifreTekrar,
+                         @RequestParam(required = false) String ogrenciNo,
                          Authentication kimlik, Model model, RedirectAttributes redirect) {
         if (girisli(kimlik)) {
             return "redirect:/";
         }
         try {
-            kullaniciService.ogrenciKaydi(kullaniciAdi, sifre, sifreTekrar);
+            kullaniciService.ogrenciKaydi(kullaniciAdi, sifre, sifreTekrar, ogrenciNo);
         } catch (BusinessRuleException e) {
             model.addAttribute("formHatasi", e.getMessage());
             model.addAttribute("kullaniciAdi", kullaniciAdi);
+            model.addAttribute("ogrenciNo", ogrenciNo);
             return "kayit";
         }
-        redirect.addFlashAttribute("basari", "Öğrenci hesabınız oluşturuldu. Giriş yapıp saha randevusu isteyebilirsiniz.");
+        boolean numarali = ogrenciNo != null && !ogrenciNo.isBlank();
+        redirect.addFlashAttribute("basari", numarali
+                ? "Öğrenci hesabınız oluşturuldu; oyuncu bağlantınız yönetici onayı bekliyor. Giriş yapıp Profilim sayfasından durumu görebilirsiniz."
+                : "Öğrenci hesabınız oluşturuldu. Giriş yapıp saha randevusu isteyebilirsiniz.");
         return "redirect:/giris";
     }
 

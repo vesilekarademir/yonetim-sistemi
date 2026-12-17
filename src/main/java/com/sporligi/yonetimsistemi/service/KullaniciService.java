@@ -28,10 +28,13 @@ public class KullaniciService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder sifreKodlayici;
+    private final OyuncuBaglantiService baglantiService;
 
-    public KullaniciService(UserRepository userRepository, PasswordEncoder sifreKodlayici) {
+    public KullaniciService(UserRepository userRepository, PasswordEncoder sifreKodlayici,
+                            OyuncuBaglantiService baglantiService) {
         this.userRepository = userRepository;
         this.sifreKodlayici = sifreKodlayici;
+        this.baglantiService = baglantiService;
     }
 
     @Transactional(readOnly = true)
@@ -65,10 +68,22 @@ public class KullaniciService {
 
     /** Öğrenci kendisi kaydolur (23. adım): rol her zaman STUDENT; yalnızca randevu isteği gönderebilir. */
     public User ogrenciKaydi(String kullaniciAdi, String sifre, String sifreTekrar) {
+        return ogrenciKaydi(kullaniciAdi, sifre, sifreTekrar, null);
+    }
+
+    /**
+     * 24. adım: öğrenci numarası yazıldıysa eşleşen oyuncuya bağlantı isteği de oluşur (yönetici onayı bekler).
+     * Numara geçersizse hesap da açılmaz (tek transaction).
+     */
+    public User ogrenciKaydi(String kullaniciAdi, String sifre, String sifreTekrar, String ogrenciNo) {
         if (sifre != null && !sifre.equals(sifreTekrar)) {
             throw new BusinessRuleException(SIFRE_ESLESMIYOR);
         }
-        return olustur(kullaniciAdi, sifre, User.STUDENT);
+        User u = olustur(kullaniciAdi, sifre, User.STUDENT);
+        if (ogrenciNo != null && !ogrenciNo.isBlank()) {
+            baglantiService.iste(u, ogrenciNo);
+        }
+        return u;
     }
 
     public void sifreSifirla(long id, String yeniSifre) {

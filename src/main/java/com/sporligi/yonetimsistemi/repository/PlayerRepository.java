@@ -144,4 +144,7 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
               FROM o
             """, nativeQuery = true)
     FormOzeti formOzeti(@Param("oyuncuId") Long oyuncuId);
+
+    /** 24. adım: öğrenci hesabını bağlamak için öğrenci numarasıyla arama. */
+    Optional<Player> findByStudentNumber(String studentNumber);
 }

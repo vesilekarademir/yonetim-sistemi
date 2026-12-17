@@ -68,9 +68,11 @@ erDiagram
         bigint id PK
         varchar username UK "3-50, lower() tekil"
         varchar password "BCrypt"
-        varchar role "ADMIN | REFEREE"
+        varchar role "ADMIN | REFEREE | STUDENT"
         boolean active
         timestamp created_at
+        bigint player_id FK
+        varchar player_link_status "BEKLEMEDE | ONAYLANDI | REDDEDILDI"
     }
     teams {
         bigint id PK
@@ -173,6 +175,7 @@ erDiagram
     teams ||--o{ player_match_stats : "adına"
     venues ||--o{ venue_reservations : "randevular"
     users ||--o{ venue_reservations : "alır"
+    players |o--o{ users : "öğrenci hesabı"
 ```
 
 ---
@@ -204,6 +207,7 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | Kısıt | Tablo | Kural |
 |---|---|---|
 | `ck_users_role` | users | Rol `ADMIN`, `REFEREE` ya da `STUDENT` (V13) |
+| `ck_users_player_link`, `ck_users_player_student`, `ck_users_player_link_status` | users | Oyuncu bağlantısı ile durumu birlikte; yalnızca öğrenci hesabı; durum BEKLEMEDE/ONAYLANDI/REDDEDILDI (V14) |
 | `ck_users_username` | users | Kullanıcı adı 3–50 karakter, `[A-Za-z0-9._-]` |
 | `ck_team_players_jersey` | team_players | Forma numarası 0–99 |
 | `ck_team_players_period` | team_players | `left_at` boş ya da `joined_at`'ten sonra/aynı gün |
@@ -244,6 +248,7 @@ Bütün kısıtlar adlandırılmıştır (`pk_`, `fk_`, `uq_`, `ux_`, `ck_`). Bu
 | `ux_matches_venue_slot` | Kısmi indeks (`WHERE status <> 'IPTAL'`): aynı saha, tarih ve saatte tek maç |
 | `ux_venue_reservations_slot` | Kısmi indeks (`WHERE status = 'AKTIF'`): aynı saha, tarih ve saatte tek aktif randevu |
 | `ux_venue_reservations_pending_user` | Kısmi indeks (`WHERE status = 'BEKLEMEDE'`): bir kullanıcı aynı saate tek bekleyen istek gönderir (V13) |
+| `ux_users_player_approved` | Kısmi indeks (`WHERE player_link_status = 'ONAYLANDI'`): bir oyuncunun tek onaylı öğrenci hesabı olur (V14) |
 
 Kısmi indeks, kuralın yalnızca ilgili satırlara uygulanmasını sağlar: oyuncunun geçmiş kadro kayıtları ya da iptal edilmiş maçlar tekilliği bozmaz.
 
@@ -476,7 +481,7 @@ JUnit testlerinin dağılımı (38 sınıf):
 
 Proje tanımındaki sekiz temel özelliğin hepsi ve ekstra puanlık sparkline grafiği tamamlandı. Bunlara giriş/roller, otomatik planlama, seriler ve karşılaştırma eklendi.
 
-- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 24 CHECK, 14 UNIQUE/tekil indeks, 12 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
+- **Veritabanının rolü.** Veritabanı yalnızca veri saklamıyor, kuralları da uyguluyor: 27 CHECK, 15 UNIQUE/tekil indeks, 12 trigger hata kodu ve bir VIEW. Kural ihlali, uygulamadan da psql'den de yapılsa aynı biçimde reddediliyor; kullanıcı her durumda Türkçe bir mesaj görüyor.
 - **Hesaplamalar.** Puan tablosu ve bütün istatistikler tek SQL sorgularıyla hesaplanıyor. JOIN, GROUP BY, FILTER, ROLLUP/GROUPING SETS, pencere fonksiyonları ve gaps-and-islands gibi PostgreSQL özellikleri kullanıldı. Türetilebilen hiçbir veri (puan, tur, bay) saklanmadığı için tutarsızlık oluşamıyor.
 - **Süreç.** Şema 11 Flyway migration'ıyla adım adım büyüdü. Her adım kendi testleriyle kapandı; son durumda 488 JUnit ve 95 psql testinin hepsi gerçek PostgreSQL'de geçiyor.
 - **Öğrenilenler.** Satırlar arası kuralların CHECK ile değil trigger ile yazılması gerekti. Bu kurallar eşzamanlılıkta advisory lock olmadan güvenli değil. Çok satırlı tutarlılık kuralları ancak DEFERRABLE trigger ile kurulabildi. Hibernate'in otomatik flush'ı, hatanın servis tarafından yakalanabilmesi için yazma sırasını önemli kılıyor.

@@ -12,6 +12,44 @@
         <p>Yöneticiler her şeyi yönetir; hakemler yalnızca maç sonucu ve oyuncu istatistiği girer. Kullanıcılar silinmez, pasif yapılır.</p>
     </div>
 
+    <section class="sl-kart mb-3" id="baglantiIstekleri" th:if="${!#lists.isEmpty(bekleyenBaglantilar)}">
+        <div class="sl-kart-baslik">
+            <h2 th:text="|Oyuncu bağlantı istekleri (${#lists.size(bekleyenBaglantilar)})|">Oyuncu bağlantı istekleri</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table sl-tablo">
+                <thead>
+                <tr>
+                    <th scope="col" class="sl-metin">Öğrenci hesabı</th>
+                    <th scope="col" class="sl-metin">Oyuncu</th>
+                    <th scope="col" class="sl-metin d-none d-md-table-cell">Takım</th>
+                    <th scope="col" class="sl-metin text-end">Karar</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="b : ${bekleyenBaglantilar}" th:id="|baglanti-${b.kullaniciId}|">
+                    <td class="sl-metin fw-semibold" th:text="${b.kullanici}">ogrenci</td>
+                    <td class="sl-metin">
+                        <a th:href="@{/oyuncular/{id}(id=${b.oyuncuId})}" th:text="${b.oyuncu}">Oyuncu</a>
+                        <div class="sl-alt-metin" th:text="|No: ${b.ogrenciNo}|">No</div>
+                        <div class="sl-alt-metin d-md-none" th:text="${b.takim} ?: 'Takımsız'">Takım</div>
+                        <div th:if="${b.baskaHesapta}" class="sl-alt-metin text-danger">Oyuncu başka bir hesaba bağlı; onaylanamaz.</div>
+                    </td>
+                    <td class="sl-metin d-none d-md-table-cell" th:text="${b.takim} ?: 'Takımsız'">Takım</td>
+                    <td class="sl-metin text-end text-nowrap">
+                        <form th:action="@{/kullanicilar/{id}/baglanti-onayla(id=${b.kullaniciId})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-sl-ana" th:disabled="${b.baskaHesapta}"><i class="bi bi-check-lg"></i> Onayla</button>
+                        </form>
+                        <form th:action="@{/kullanicilar/{id}/baglanti-reddet(id=${b.kullaniciId})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> Reddet</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <div class="row g-3">
         <div class="col-lg-8">
             <section class="sl-kart">

@@ -10,9 +10,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class RandevuModelAdvice {
 
     private final RandevuService randevuService;
+    private final com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService;
 
-    public RandevuModelAdvice(RandevuService randevuService) {
+    public RandevuModelAdvice(RandevuService randevuService,
+                              com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService) {
         this.randevuService = randevuService;
+        this.baglantiService = baglantiService;
     }
 
     @ModelAttribute("bekleyenIstek")
@@ -21,5 +24,13 @@ public class RandevuModelAdvice {
             return 0;
         }
         return randevuService.bekleyenSayisi();
+    }
+    /** 24. adım: yöneticiye onay bekleyen öğrenci–oyuncu bağlantısı sayısı. */
+    @ModelAttribute("bekleyenBaglanti")
+    public long bekleyenBaglanti(Authentication kimlik) {
+        if (kimlik == null || kimlik.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            return 0;
+        }
+        return baglantiService.bekleyenSayisi();
     }
 }

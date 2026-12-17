@@ -106,22 +106,28 @@
                 </li>
                 <li class="nav-item dropdown" sec:authorize="isAuthenticated()" id="oturumKullanici">
                     <a class="nav-link dropdown-toggle sl-oturum-kullanici" href="#" role="button" data-bs-toggle="dropdown"
-                       aria-expanded="false" th:classappend="${aktif == 'kullanicilar'} ? 'active'">
+                       aria-expanded="false" th:classappend="${aktif == 'kullanicilar' or aktif == 'profil'} ? 'active'">
                         <i class="bi bi-person-circle"></i>
                         <span sec:authentication="name">kullanici</span>
                         <th:block sec:authorize="hasRole('ADMIN')"><span th:replace="~{fragments/bilesenler :: rolRozeti('ADMIN')}"></span></th:block>
                         <th:block sec:authorize="hasRole('REFEREE')"><span th:replace="~{fragments/bilesenler :: rolRozeti('REFEREE')}"></span></th:block>
                         <th:block sec:authorize="hasRole('STUDENT')"><span th:replace="~{fragments/bilesenler :: rolRozeti('STUDENT')}"></span></th:block>
-                        <span th:if="${bekleyenIstek != null and bekleyenIstek > 0}" class="badge rounded-pill text-bg-warning" id="bekleyenIstekRozeti"
-                              th:text="${bekleyenIstek}" th:title="|${bekleyenIstek} randevu isteği onay bekliyor|">1</span>
+                        <th:block th:with="toplamBekleyen=${(bekleyenIstek ?: 0) + (bekleyenBaglanti ?: 0)}">
+                        <span th:if="${toplamBekleyen > 0}" class="badge rounded-pill text-bg-warning" id="bekleyenIstekRozeti"
+                              th:text="${toplamBekleyen}" th:title="|${toplamBekleyen} istek onay bekliyor|">1</span>
+                        </th:block>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li>
                             <a class="dropdown-item" th:href="@{/randevular}"><i class="bi bi-bookmark-check"></i> Randevularım
                                 <span th:if="${bekleyenIstek != null and bekleyenIstek > 0}" class="badge rounded-pill text-bg-warning ms-1" th:text="|${bekleyenIstek} onay bekliyor|">1</span></a>
                         </li>
+                        <li sec:authorize="hasRole('STUDENT')">
+                            <a class="dropdown-item" th:href="@{/profilim}" id="profilimBaglantisi"><i class="bi bi-person-vcard"></i> Profilim</a>
+                        </li>
                         <li sec:authorize="hasRole('ADMIN')">
-                            <a class="dropdown-item" th:href="@{/kullanicilar}"><i class="bi bi-person-gear"></i> Kullanıcılar</a>
+                            <a class="dropdown-item" th:href="@{/kullanicilar}"><i class="bi bi-person-gear"></i> Kullanıcılar
+                                <span th:if="${bekleyenBaglanti != null and bekleyenBaglanti > 0}" class="badge rounded-pill text-bg-warning ms-1" th:text="|${bekleyenBaglanti} bağlantı|">1</span></a>
                         </li>
                         <li sec:authorize="hasRole('ADMIN')"><hr class="dropdown-divider"></li>
                         <li>

@@ -3,6 +3,7 @@ package com.sporligi.yonetimsistemi.controller;
 import com.sporligi.yonetimsistemi.entity.User;
 import com.sporligi.yonetimsistemi.service.BusinessRuleException;
 import com.sporligi.yonetimsistemi.service.KullaniciService;
+import com.sporligi.yonetimsistemi.service.OyuncuBaglantiService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,14 +18,17 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class KullaniciController {
 
     private final KullaniciService kullaniciService;
+    private final OyuncuBaglantiService baglantiService;
 
-    public KullaniciController(KullaniciService kullaniciService) {
+    public KullaniciController(KullaniciService kullaniciService, OyuncuBaglantiService baglantiService) {
         this.kullaniciService = kullaniciService;
+        this.baglantiService = baglantiService;
     }
 
     @GetMapping("/kullanicilar")
     public String liste(Model model) {
         model.addAttribute("kullanicilar", kullaniciService.liste());
+        model.addAttribute("bekleyenBaglantilar", baglantiService.bekleyenler());
         model.addAttribute("minSifre", KullaniciService.MIN_SIFRE);
         return "kullanici/liste";
     }
@@ -42,6 +46,29 @@ public class KullaniciController {
             model.addAttribute("girilenAd", kullaniciAdi);
             return liste(model);
         }
+    }
+
+    @PostMapping("/kullanicilar/{id}/baglanti-onayla")
+    public String baglantiOnayla(@PathVariable long id, RedirectAttributes ra) {
+        try {
+            User u = baglantiService.onayla(id);
+            ra.addFlashAttribute("basari", u.getUsername() + " hesabı " + u.getPlayer().getFirstName() + " " + u.getPlayer().getLastName()
+                    + " oyuncusuna bağlandı.");
+        } catch (BusinessRuleException e) {
+            ra.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/kullanicilar";
+    }
+
+    @PostMapping("/kullanicilar/{id}/baglanti-reddet")
+    public String baglantiReddet(@PathVariable long id, RedirectAttributes ra) {
+        try {
+            User u = baglantiService.reddet(id);
+            ra.addFlashAttribute("basari", u.getUsername() + " hesabının oyuncu bağlantısı reddedildi.");
+        } catch (BusinessRuleException e) {
+            ra.addFlashAttribute("hata", e.getMessage());
+        }
+        return "redirect:/kullanicilar";
     }
 
     @PostMapping("/kullanicilar/{id}/sifre")

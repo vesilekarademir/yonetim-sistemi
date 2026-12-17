@@ -20,6 +20,10 @@
         <div class="sl-kart-baslik">
             <div>
                 <h1 class="sl-detay-baslik" th:text="|${oyuncu.firstName} ${oyuncu.lastName}|">Oyuncu</h1>
+                <div class="mb-1" th:if="${hesapliOyuncular != null and hesapliOyuncular.contains(oyuncu.id)}">
+                    <span class="badge sl-rol-rozeti sl-rol-ogrenci sl-hesap-rozeti">Öğrenci hesabı</span>
+                    <span th:if="${benimOyuncuId != null and benimOyuncuId == oyuncu.id}" class="badge text-bg-warning" id="buSizsiniz">Bu sizsiniz</span>
+                </div>
                 <div class="sl-aciklama" id="aktifTakim">
                     <th:block th:if="${aktifKayit != null}">
                         <i class="bi bi-people"></i>
@@ -186,7 +190,7 @@
     </div>
 
     <!-- ===================================================== Form grafiği (19. adım) -->
-    <section class="sl-kart" id="sparkline">
+    <section class="sl-kart" id="sparkline" th:fragment="formGrafigiKarti">
         <div class="sl-kart-baslik">
             <h2><i class="bi bi-graph-up"></i> Form grafiği</h2>
             <span class="sl-aciklama">Maç maç performans puanı (1–10)</span>
@@ -227,7 +231,7 @@
     </section>
 
     <!-- ===================================================== Sezon toplamları -->
-    <section class="sl-kart">
+    <section class="sl-kart" th:fragment="sezonToplamlariKarti">
         <div class="sl-kart-baslik"><h2>Sezon toplamları</h2></div>
         <div class="table-responsive">
             <table class="table table-hover sl-tablo" id="sezonToplamlari">
@@ -264,7 +268,7 @@
     </section>
 
     <!-- ===================================================== Maç maç istatistikler -->
-    <section class="sl-kart">
+    <section class="sl-kart" th:fragment="macIstatistikleriKarti">
         <div class="sl-kart-baslik"><h2>Maç istatistikleri</h2></div>
         <div class="table-responsive">
             <table class="table table-hover sl-tablo" id="macIstatistikleri">

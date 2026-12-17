@@ -43,13 +43,16 @@ public class OyuncuController {
     private final TakimService takimService;
     private final TransferService transferService;
     private final Clock clock;
+    private final com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService;
 
     public OyuncuController(OyuncuService oyuncuService, TakimService takimService,
-                            TransferService transferService, Clock clock) {
+                            TransferService transferService, Clock clock,
+                            com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService) {
         this.oyuncuService = oyuncuService;
         this.takimService = takimService;
         this.transferService = transferService;
         this.clock = clock;
+        this.baglantiService = baglantiService;
     }
 
     @GetMapping("/oyuncular")
@@ -185,6 +188,11 @@ public class OyuncuController {
         model.addAttribute("formOzeti", formOzeti);
         model.addAttribute("sparkline", oyuncuService.sparkline(id, formOzeti));
         model.addAttribute("takimlar", takimService.hepsi());
+        model.addAttribute("hesapliOyuncular", baglantiService.hesapliOyuncular());
+        var kimlik = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (kimlik != null && kimlik.getAuthorities().stream().anyMatch(a -> "ROLE_STUDENT".equals(a.getAuthority()))) {
+            model.addAttribute("benimOyuncuId", baglantiService.onayliOyuncu(kimlik.getName()).orElse(null));
+        }
         model.addAttribute("bugun", bugun);
         for (String ad : List.of("kadroForm", "cikisForm", "transferForm")) {
             if (!model.containsAttribute(ad)) {

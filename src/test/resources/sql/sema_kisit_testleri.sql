@@ -1,4 +1,4 @@
--- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) 13 (V10 VIEW) 22 (V12 saha randevuları) ve 23 (V13 randevu istekleri) kısıt, trigger ve VIEW testleri.
+-- Adım 3, 10 (V5), 11 (V6 SL006, V7 SL007), 12a (V8 SL008, SL009), 12b (V9 SL010, 0,5 adım) 13 (V10 VIEW) 22 (V12 saha randevuları) 23 (V13 randevu istekleri) ve 24 (V14 öğrenci–oyuncu bağlantısı) kısıt, trigger ve VIEW testleri.
 -- Tamamı BEGIN ... ROLLBACK içinde; kalıcı değişiklik bırakmaz.
 SET client_encoding = 'UTF8';
 \pset footer off
@@ -221,6 +221,13 @@ SELECT pg_temp.t(115,'İstek V13','Maçlı dilimdeki istek onaylanır (AKTIF)', 
 SELECT pg_temp.t(116,'İstek V13','Bekleyen istekte gerekçe',                               'ck_venue_reservations_review', 'UPDATE venue_reservations SET review_note = ''x'' WHERE user_id = 9002');
 SELECT pg_temp.t(117,'İstek V13','Ret gerekçeyle',                                          'OK',    'UPDATE venue_reservations SET status = ''REDDEDILDI'', review_note = ''Saha dolu'', reviewed_at = now(), reviewed_by = 9001 WHERE user_id = 9002');
 SELECT pg_temp.t(118,'İstek V13','Geçersiz durum ONAY',                                     'ck_venue_reservations_status', 'UPDATE venue_reservations SET status = ''ONAY'' WHERE user_id = 9003');
+
+-- ---------------- Öğrenci–oyuncu bağlantısı (V14) ----------------
+SELECT pg_temp.t(119,'Bağlantı V14','Öğrenci bekleyen bağlantı',                     'OK',    'UPDATE users SET player_id = 9001, player_link_status = ''BEKLEMEDE'' WHERE id = 9002');
+SELECT pg_temp.t(120,'Bağlantı V14','Oyuncusuz durum',                                'ck_users_player_link', 'UPDATE users SET player_link_status = ''BEKLEMEDE'' WHERE id = 9003');
+SELECT pg_temp.t(121,'Bağlantı V14','Hakem hesabı oyuncuya bağlanır',                 'ck_users_player_student', 'UPDATE users SET player_id = 9002, player_link_status = ''BEKLEMEDE'' WHERE id = 9001');
+SELECT pg_temp.t(122,'Bağlantı V14','Aynı oyuncuya iki onaylı hesap',                 'ux_users_player_approved', 'UPDATE users SET player_link_status = ''ONAYLANDI'' WHERE id = 9002; UPDATE users SET player_id = 9001, player_link_status = ''ONAYLANDI'' WHERE id = 9003');
+SELECT pg_temp.t(123,'Bağlantı V14','Geçersiz bağlantı durumu',                       'ck_users_player_link_status', 'UPDATE users SET player_link_status = ''TAMAM'' WHERE id = 9002');
 SET CONSTRAINTS ALL DEFERRED;
 
 SELECT no AS "#", grup, senaryo, beklenen, gercek,

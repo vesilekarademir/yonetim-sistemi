@@ -59,7 +59,7 @@
     <div class="row g-3">
         <div class="col-lg-7">
             <!-- Aktif kadro -->
-            <section class="sl-kart">
+            <section class="sl-kart" th:fragment="aktifKadroKarti">
                 <div class="sl-kart-baslik">
                     <h2>Aktif kadro</h2>
                     <a th:href="@{/oyuncular(takim=${takim.id})}" class="btn btn-sm btn-outline-secondary">
@@ -81,7 +81,8 @@
                         </tr>
                         <tr th:each="k : ${aktifKadro}">
                             <td class="sl-sayi fw-bold" th:text="${k.forma != null} ? ${k.forma} : '—'">10</td>
-                            <td class="sl-metin"><a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a></td>
+                            <td class="sl-metin"><a th:href="@{/oyuncular/{id}(id=${k.playerId})}" th:text="${k.oyuncu}">Oyuncu</a>
+                                <span th:if="${hesapliOyuncular != null and hesapliOyuncular.contains(k.playerId)}" class="badge sl-rol-rozeti sl-rol-ogrenci ms-1 sl-hesap-rozeti" title="Bu oyuncunun onaylı öğrenci hesabı var">Öğrenci hesabı</span></td>
                             <td class="sl-metin text-nowrap" th:text="${#temporals.format(k.joinedAt, 'dd.MM.yyyy')}">01.09.2026</td>
                         </tr>
                         </tbody>
@@ -154,7 +155,7 @@
             </section>
 
             <!-- Son 5 maç -->
-            <section class="sl-kart">
+            <section class="sl-kart" th:fragment="sonMaclarKarti">
                 <div class="sl-kart-baslik">
                     <h2>Son 5 maç</h2>
                 </div>

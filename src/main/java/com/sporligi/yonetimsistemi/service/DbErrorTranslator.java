@@ -39,6 +39,7 @@ public class DbErrorTranslator {
     static final String RANDEVU_SAAT_MESAJ = "Randevu saati 09:00 ile 21:00 arasında tam saat olmalı.";
     static final String RANDEVU_AMAC_MESAJ = "Açıklama 3–100 karakter olmalı.";
     static final String ISTEK_VAR_MESAJ = "Bu saat için zaten onay bekleyen bir isteğiniz var.";
+    static final String OYUNCU_HESAPTA_MESAJ = "Bu oyuncu başka bir öğrenci hesabına bağlı.";
     static final String PUAN_ADIMI_MESAJ = "Performans puanı 0,5 adımlarla girilmeli (ör. 6, 6,5, 7).";
     static final String TAKIM_ADI_MESAJ = "Bu adla bir takım zaten var.";
     static final String OGRENCI_NO_MESAJ = "Bu öğrenci numarasıyla kayıtlı bir oyuncu zaten var.";
@@ -76,7 +77,8 @@ public class DbErrorTranslator {
             Map.entry("ux_venue_reservations_slot", RANDEVU_DOLU_MESAJ),
             Map.entry("ck_venue_reservations_hour", RANDEVU_SAAT_MESAJ),
             Map.entry("ck_venue_reservations_purpose", RANDEVU_AMAC_MESAJ),
-            Map.entry("ux_venue_reservations_pending_user", ISTEK_VAR_MESAJ));
+            Map.entry("ux_venue_reservations_pending_user", ISTEK_VAR_MESAJ),
+            Map.entry("ux_users_player_approved", OYUNCU_HESAPTA_MESAJ));
 
     /** Tanınan bir hata ise Türkçe mesajlı istisnayı, değilse boş döner. */
     public Optional<BusinessRuleException> translate(Throwable error) {

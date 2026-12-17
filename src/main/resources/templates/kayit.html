@@ -37,6 +37,12 @@
                             <input type="password" id="sifreTekrar" name="sifreTekrar" class="form-control"
                                    autocomplete="new-password" minlength="8" required>
                         </div>
+                        <div class="mb-3">
+                            <label for="ogrenciNo" class="form-label">Öğrenci numarası <span class="sl-alt-metin">(isteğe bağlı)</span></label>
+                            <input type="text" id="ogrenciNo" name="ogrenciNo" class="form-control" maxlength="20"
+                                   inputmode="numeric" th:value="${ogrenciNo}">
+                            <div class="form-text">Bir takımın oyuncusuysanız yazın; yönetici onaylayınca Profilim'de takımınızı ve istatistiklerinizi görürsünüz.</div>
+                        </div>
                         <div class="sl-form-butonlar">
                             <a th:href="@{/giris}" class="btn btn-outline-secondary">Girişe dön</a>
                             <button type="submit" class="btn btn-sl-ana"><i class="bi bi-person-plus"></i> Kayıt ol</button>
