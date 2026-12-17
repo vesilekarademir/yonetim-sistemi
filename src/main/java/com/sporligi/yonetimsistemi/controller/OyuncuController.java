@@ -68,8 +68,11 @@ public class OyuncuController {
     // ------------------------------------------------------------------ ekleme / düzenleme
 
     @GetMapping("/oyuncular/yeni")
-    public String yeniForm(Model model) {
-        model.addAttribute("form", new OyuncuForm());
+    public String yeniForm(@RequestParam(required = false) Long takim, Model model) {
+        OyuncuForm form = new OyuncuForm();
+        form.setTakimId(takim);
+        model.addAttribute("form", form);
+        model.addAttribute("takimlar", takimService.hepsi());
         model.addAttribute("oyuncuId", null);
         return FORM;
     }
@@ -78,13 +81,19 @@ public class OyuncuController {
     public String olustur(@Valid @ModelAttribute("form") OyuncuForm form, BindingResult sonuc,
                           Model model, RedirectAttributes redirect) {
         model.addAttribute("oyuncuId", null);
+        model.addAttribute("takimlar", takimService.hepsi());
         if (sonuc.hasErrors()) {
             return FORM;
         }
         try {
             Player p = oyuncuService.olustur(form);
+            if (form.getTakimId() != null) {
+                redirect.addFlashAttribute("basari", "Oyuncu eklendi ve kadroya alındı: "
+                        + p.getFirstName() + " " + p.getLastName() + ".");
+                return "redirect:/takimlar/" + form.getTakimId();
+            }
             redirect.addFlashAttribute("basari", "Oyuncu eklendi: " + p.getFirstName() + " " + p.getLastName()
-                    + ". Kadroya eklemek için aşağıdaki formu kullanın.");
+                    + ". Takım seçilmediği için kadroda değil; aşağıdaki formla ekleyebilirsiniz.");
             return "redirect:/oyuncular/" + p.getId();
         } catch (BusinessRuleException e) {
             model.addAttribute("formHatasi", e.getMessage());

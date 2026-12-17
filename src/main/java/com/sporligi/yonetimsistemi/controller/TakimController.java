@@ -33,11 +33,14 @@ public class TakimController {
     private final com.sporligi.yonetimsistemi.service.TransferService transferService;
     private final com.sporligi.yonetimsistemi.repository.PlayerRepository playerRepository;
     private final java.time.Clock clock;
+    private final com.sporligi.yonetimsistemi.repository.TeamPlayerRepository teamPlayerRepository;
 
     public TakimController(TakimService takimService,
                            com.sporligi.yonetimsistemi.service.OyuncuBaglantiService baglantiService,
                            com.sporligi.yonetimsistemi.service.TransferService transferService,
-                           com.sporligi.yonetimsistemi.repository.PlayerRepository playerRepository, java.time.Clock clock) {
+                           com.sporligi.yonetimsistemi.repository.PlayerRepository playerRepository, java.time.Clock clock,
+                           com.sporligi.yonetimsistemi.repository.TeamPlayerRepository teamPlayerRepository) {
+        this.teamPlayerRepository = teamPlayerRepository;
         this.transferService = transferService;
         this.playerRepository = playerRepository;
         this.clock = clock;
@@ -88,7 +91,7 @@ public class TakimController {
         model.addAttribute("takim", t);
         model.addAttribute("aktifKadro", takimService.aktifKadro(id));
         model.addAttribute("hesapliOyuncular", baglantiService.hesapliOyuncular());
-        model.addAttribute("takimsizOyuncular", playerRepository.takimsizOyuncular());
+        model.addAttribute("kadroAdaylari", playerRepository.kadroAdaylari(id));
         model.addAttribute("bugun", LocalDate.now(clock));
         model.addAttribute("kadroGecmisi", takimService.kadroGecmisi(id));
         model.addAttribute("turnuvalar", takimService.turnuvalari(id));
@@ -157,9 +160,10 @@ public class TakimController {
                 form.setTarih(LocalDate.now(clock));
             }
             form.setTakimId(id);
-            var kayit = transferService.kadroyaEkle(oyuncuId, form);
+            boolean transferMi = teamPlayerRepository.findByPlayerIdAndLeftAtIsNull(oyuncuId).isPresent();
+            var kayit = transferService.kadroyaAl(oyuncuId, form);
             redirect.addFlashAttribute("basari", kayit.getPlayer().getFirstName() + " " + kayit.getPlayer().getLastName()
-                    + " kadroya eklendi" + (kayit.getJerseyNumber() != null ? " (forma " + kayit.getJerseyNumber() + ")." : "."));
+                    + (transferMi ? " transfer edildi ve kadroya eklendi" : " kadroya eklendi") + (kayit.getJerseyNumber() != null ? " (forma " + kayit.getJerseyNumber() + ")." : "."));
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("hata", e.getMessage());
         }

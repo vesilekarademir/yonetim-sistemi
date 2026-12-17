@@ -58,6 +58,16 @@ public class TransferService {
     }
 
     /** Takımı olmayan oyuncuyu bir takımın kadrosuna ekler (katılış günü form.tarih). */
+    /**
+     * Takım sayfasındaki "Kadroya oyuncu ekle": oyuncu takımsızsa kadroya ekler, başka takımdaysa
+     * aynı tarihle transfer eder. Kurallar ve kilitler kadroyaEkle / transfer ile aynıdır.
+     */
+    public TeamPlayer kadroyaAl(Long oyuncuId, KadroForm form) {
+        return teamPlayerRepository.findByPlayerIdAndLeftAtIsNull(oyuncuId).isPresent()
+                ? transfer(oyuncuId, form)
+                : kadroyaEkle(oyuncuId, form);
+    }
+
     public TeamPlayer kadroyaEkle(Long oyuncuId, KadroForm form) {
         Player oyuncu = kilitliOyuncu(oyuncuId);
         Team takim = takim(form.getTakimId());

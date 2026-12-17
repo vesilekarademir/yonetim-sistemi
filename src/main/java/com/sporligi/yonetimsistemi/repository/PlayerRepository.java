@@ -148,7 +148,15 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
     /** 24. adım: öğrenci hesabını bağlamak için öğrenci numarasıyla arama. */
     Optional<Player> findByStudentNumber(String studentNumber);
 
-    /** Takım sayfasındaki "Kadroya oyuncu ekle" listesi: şu an hiçbir takımın aktif kadrosunda olmayan oyuncular. */
-    @Query("SELECT p FROM Player p WHERE NOT EXISTS (SELECT 1 FROM TeamPlayer tp WHERE tp.player = p AND tp.leftAt IS NULL) ORDER BY p.firstName, p.lastName, p.id")
-    List<Player> takimsizOyuncular();
+    /** Takım sayfasındaki "Kadroya oyuncu ekle" listesi: bu takımın aktif kadrosunda olmayan oyuncular; önce takımsızlar. */
+    @Query(value = """
+            SELECT p.id AS "id", p.first_name || ' ' || p.last_name AS "ad", p.student_number AS "ogrenciNo", t.name AS "takim"
+            FROM players p
+            LEFT JOIN team_players tp ON tp.player_id = p.id AND tp.left_at IS NULL
+            LEFT JOIN teams t ON t.id = tp.team_id
+            WHERE tp.team_id IS DISTINCT FROM :takimId
+            ORDER BY (t.id IS NOT NULL), t.name COLLATE "tr-TR-x-icu",
+                     p.first_name COLLATE "tr-TR-x-icu", p.last_name COLLATE "tr-TR-x-icu", p.id
+            """, nativeQuery = true)
+    List<com.sporligi.yonetimsistemi.dto.KadroAdayi> kadroAdaylari(@org.springframework.data.repository.query.Param("takimId") Long takimId);
 }

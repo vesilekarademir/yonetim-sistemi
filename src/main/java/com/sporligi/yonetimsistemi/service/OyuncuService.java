@@ -31,9 +31,13 @@ public class OyuncuService {
     private final PlayerRepository playerRepository;
     private final TeamPlayerRepository teamPlayerRepository;
     private final DbErrorTranslator dbErrorTranslator;
+    private final TransferService transferService;
+    private final java.time.Clock clock;
 
     public OyuncuService(PlayerRepository playerRepository, TeamPlayerRepository teamPlayerRepository,
-                         DbErrorTranslator dbErrorTranslator) {
+                         DbErrorTranslator dbErrorTranslator, TransferService transferService, java.time.Clock clock) {
+        this.transferService = transferService;
+        this.clock = clock;
         this.playerRepository = playerRepository;
         this.teamPlayerRepository = teamPlayerRepository;
         this.dbErrorTranslator = dbErrorTranslator;
@@ -92,11 +96,20 @@ public class OyuncuService {
     public Player olustur(OyuncuForm form) {
         String no = bosIseNull(form.getOgrenciNo());
         noKontrol(no, 0L);
-        return kaydet(Player.builder()
+        Player p = kaydet(Player.builder()
                 .firstName(temiz(form.getAd()))
                 .lastName(temiz(form.getSoyad()))
                 .studentNumber(no)
                 .build());
+        if (form.getTakimId() != null) {
+            // Aynı transaction: kadro kuralı (forma çakışması vb.) geçmezse oyuncu da oluşmaz.
+            var kadro = new com.sporligi.yonetimsistemi.dto.KadroForm();
+            kadro.setTakimId(form.getTakimId());
+            kadro.setForma(form.getForma());
+            kadro.setTarih(java.time.LocalDate.now(clock));
+            transferService.kadroyaEkle(p.getId(), kadro);
+        }
+        return p;
     }
 
     public Player guncelle(Long id, OyuncuForm form) {

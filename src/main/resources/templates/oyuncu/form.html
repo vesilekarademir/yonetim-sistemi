@@ -11,7 +11,7 @@
         <div class="col-lg-6 col-md-8">
             <div class="sl-sayfa-baslik">
                 <h1 th:text="${yeni} ? 'Yeni Oyuncu' : 'Oyuncuyu Düzenle'">Yeni Oyuncu</h1>
-                <p th:text="${yeni} ? 'Oyuncu kaydedildikten sonra detay sayfasından bir takımın kadrosuna eklenebilir.' : 'Öğrenci numarası tekil olmalıdır.'">Açıklama</p>
+                <p th:text="${yeni} ? 'Takım seçerseniz oyuncu bugünden o takımın kadrosuna eklenir; seçmezseniz takımsız kaydedilir.' : 'Öğrenci numarası tekil olmalıdır.'">Açıklama</p>
             </div>
             <div class="sl-kart">
                 <div class="sl-kart-govde">
@@ -37,6 +37,20 @@
                             <label for="ogrenciNo" class="form-label">Öğrenci No <span class="sl-aciklama">(isteğe bağlı)</span></label>
                             <input type="text" th:field="*{ogrenciNo}" class="form-control" maxlength="20" th:errorclass="is-invalid">
                             <div class="invalid-feedback" th:errors="*{ogrenciNo}">Hata</div>
+                        </div>
+                        <div class="row g-3 mb-3" th:if="${yeni}" id="yeniOyuncuTakim">
+                            <div class="col-sm-8">
+                                <label for="takimId" class="form-label">Takım <span class="sl-aciklama">(isteğe bağlı; seçilirse bugünden kadroya eklenir)</span></label>
+                                <select th:field="*{takimId}" class="form-select">
+                                    <option value="">Takımsız</option>
+                                    <option th:each="t : ${takimlar}" th:value="${t.id}" th:text="${t.name}">Takım</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-4">
+                                <label for="forma" class="form-label">Forma no</label>
+                                <input type="number" th:field="*{forma}" class="form-control" min="0" max="99" th:errorclass="is-invalid">
+                                <div class="invalid-feedback" th:errors="*{forma}">Hata</div>
+                            </div>
                         </div>
                         <div class="sl-form-butonlar">
                             <a th:href="${yeni} ? @{/oyuncular} : @{/oyuncular/{id}(id=${oyuncuId})}" class="btn btn-outline-secondary">

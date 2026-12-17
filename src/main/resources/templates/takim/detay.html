@@ -62,9 +62,14 @@
             <section class="sl-kart" th:fragment="aktifKadroKarti">
                 <div class="sl-kart-baslik">
                     <h2>Aktif kadro</h2>
-                    <a th:href="@{/oyuncular(takim=${takim.id})}" class="btn btn-sm btn-outline-secondary">
+                    <div class="d-flex gap-2 flex-wrap">
+                    <a sec:authorize="hasRole('ADMIN')" href="#kadroyaOyuncuEkle" class="btn btn-sm btn-sl-ana" id="kadroEkleDugmesi">
+                        <i class="bi bi-person-plus"></i> Oyuncu ekle
+                    </a>
+                        <a th:href="@{/oyuncular(takim=${takim.id})}" class="btn btn-sm btn-outline-secondary">
                         <i class="bi bi-person-badge"></i> Oyuncularda göster
                     </a>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover sl-tablo" id="aktifKadro">
@@ -103,9 +108,15 @@
                         <div class="col-md-5">
                             <label for="eklenecekOyuncu" class="form-label">Kadroya oyuncu ekle</label>
                             <select id="eklenecekOyuncu" name="oyuncuId" class="form-select" required>
-                                <option value="" th:text="${#lists.isEmpty(takimsizOyuncular)} ? 'Takımsız oyuncu yok' : 'Takımsız oyuncu seçin'">Seçin</option>
-                                <option th:each="p : ${takimsizOyuncular}" th:value="${p.id}"
-                                        th:text="|${p.firstName} ${p.lastName}${p.studentNumber != null ? ' (' + p.studentNumber + ')' : ''}|">Oyuncu</option>
+                                <option value="">Oyuncu seçin</option>
+                                <optgroup label="Takımsız oyuncular" th:unless="${#lists.isEmpty(kadroAdaylari.?[takim == null])}">
+                                    <option th:each="p : ${kadroAdaylari}" th:if="${p.takim == null}" th:value="${p.id}"
+                                            th:text="|${p.ad}${p.ogrenciNo != null ? ' (' + p.ogrenciNo + ')' : ''}|">Oyuncu</option>
+                                </optgroup>
+                                <optgroup label="Başka takımdakiler (transfer edilir)" th:unless="${#lists.isEmpty(kadroAdaylari.?[takim != null])}">
+                                    <option th:each="p : ${kadroAdaylari}" th:if="${p.takim != null}" th:value="${p.id}"
+                                            th:text="|${p.ad} — ${p.takim}|">Oyuncu</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div class="col-4 col-md-2">
@@ -120,7 +131,7 @@
                             <button type="submit" class="btn btn-sl-ana"><i class="bi bi-person-plus"></i> Ekle</button>
                         </div>
                     </form>
-                    <div class="sl-alt-metin mt-2">Listede yoksa önce <a th:href="@{/oyuncular/yeni}" id="yeniOyuncuBaglantisi">yeni oyuncu oluşturun</a>; başka takımdaki oyuncu için oyuncu sayfasındaki "Transfer et"i kullanın.</div>
+                    <div class="sl-alt-metin mt-2">Listede yoksa <a th:href="@{/oyuncular/yeni(takim=${takim.id})}" id="yeniOyuncuBaglantisi">yeni oyuncu oluşturup doğrudan bu takıma ekleyin</a>. Başka takımdaki oyuncu seçilirse katılış tarihiyle eski takımından ayrılır (transfer).</div>
                 </div>
             </section>
 

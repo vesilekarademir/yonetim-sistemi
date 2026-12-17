@@ -25,6 +25,13 @@ public class OyuncuForm {
     @Size(max = 20, message = "Öğrenci numarası en fazla 20 karakter olabilir.")
     private String ogrenciNo;
 
+    /** Yalnızca yeni oyuncuda, isteğe bağlı: oyuncu bugünün tarihiyle bu takımın kadrosuna eklenir. */
+    private Long takimId;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "Forma numarası 0 ile 99 arasında olmalı.")
+    @jakarta.validation.constraints.Max(value = 99, message = "Forma numarası 0 ile 99 arasında olmalı.")
+    private Integer forma;
+
     public static OyuncuForm from(Player p) {
         OyuncuForm f = new OyuncuForm();
         f.setAd(p.getFirstName());

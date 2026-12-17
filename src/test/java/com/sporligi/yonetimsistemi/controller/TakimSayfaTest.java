@@ -147,7 +147,7 @@ class TakimSayfaTest {
         jdbc.update("INSERT INTO players (first_name, last_name, student_number) VALUES ('Deniz', 'Ak', 'S3')");
         String h = html(get("/takimlar/2"));
         assertThat(h).contains("id=\"kadroyaOyuncuEkle\"", "Deniz Ak (S3)", "action=\"/takimlar/2/kadroya-ekle\"", "id=\"yeniOyuncuBaglantisi\"")
-                .doesNotContain("Ali Yilmaz (S1)");
+                .contains("Ali Yilmaz — Takim A", "Başka takımdakiler (transfer edilir)");
 
         mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()).param("oyuncuId", "3").param("forma", "5"))
                 .andExpect(redirectedUrl("/takimlar/2"))
@@ -158,6 +158,15 @@ class TakimSayfaTest {
                 .andExpect(flash().attribute("hata", "Eklenecek oyuncuyu seçin."));
         mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()).param("oyuncuId", "3"))
                 .andExpect(redirectedUrl("/takimlar/2")).andExpect(flash().attributeExists("hata"));
+
+        // Başka takımdaki oyuncu seçilirse transfer edilir: eski kaydı bugün kapanır.
+        jdbc.update("INSERT INTO players (first_name, last_name, student_number) VALUES ('Efe', 'Tas', 'S5')");
+        jdbc.update("INSERT INTO team_players (team_id, player_id, jersey_number, joined_at) VALUES (3, 4, 4, '2026-11-01')");
+        mvc.perform(post("/takimlar/2/kadroya-ekle").with(csrf()).param("oyuncuId", "4").param("forma", "8"))
+                .andExpect(redirectedUrl("/takimlar/2"))
+                .andExpect(flash().attribute("basari", "Efe Tas transfer edildi ve kadroya eklendi (forma 8)."));
+        assertThat(jdbc.queryForObject("SELECT team_id FROM team_players WHERE player_id = 4 AND left_at IS NULL", Long.class)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM team_players WHERE player_id = 4 AND team_id = 3 AND left_at IS NOT NULL", Long.class)).isEqualTo(1L);
 
         assertThat(html(get("/takimlar/1"))).contains("action=\"/takimlar/1/kadrodan-cikar/1\"");
         mvc.perform(post("/takimlar/1/kadrodan-cikar/1").with(csrf()))
@@ -172,5 +181,30 @@ class TakimSayfaTest {
     void kadroIslemleriYetki() throws Exception {
         assertThat(html(get("/takimlar/1"))).doesNotContain("kadroyaOyuncuEkle", "kadrodan-cikar");
         assertThat(mvc.perform(post("/takimlar/1/kadrodan-cikar/1").with(csrf())).andReturn().getResponse().getStatus()).isEqualTo(403);
+    }
+    @Test
+    @DisplayName("Yeni oyuncu formu: takım seçilirse oyuncu bugünden kadroya eklenir; kadro hatasında oyuncu da oluşmaz")
+    void yeniOyuncuTakimla() throws Exception {
+        assertThat(html(get("/takimlar/2"))).contains("id=\"kadroEkleDugmesi\"", "href=\"/oyuncular/yeni?takim=2\"");
+        String form = html(get("/oyuncular/yeni?takim=2"));
+        assertThat(form).contains("id=\"yeniOyuncuTakim\"").containsPattern("<option value=\"2\" selected=\"selected\">Takim B</option>");
+
+        mvc.perform(post("/oyuncular/yeni").with(csrf()).param("ad", "Ece").param("soyad", "Kar").param("takimId", "2").param("forma", "11"))
+                .andExpect(redirectedUrl("/takimlar/2"))
+                .andExpect(flash().attribute("basari", "Oyuncu eklendi ve kadroya alındı: Ece Kar."));
+        assertThat(jdbc.queryForObject("""
+                SELECT tp.jersey_number FROM team_players tp JOIN players p ON p.id = tp.player_id
+                WHERE p.first_name = 'Ece' AND tp.team_id = 2 AND tp.left_at IS NULL""", Integer.class)).isEqualTo(11);
+
+        // Takim A'da 10 numara Ali'de: kadro kuralı geçmez, oyuncu da kaydedilmez.
+        String hata = HtmlUtils.htmlUnescape(mvc.perform(post("/oyuncular/yeni").with(csrf())
+                .param("ad", "Mert").param("soyad", "Su").param("takimId", "1").param("forma", "10"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(hata).contains("10 numaralı forma Takim A takımında başka bir aktif oyuncuda.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM players WHERE first_name = 'Mert'", Long.class)).isZero();
+
+        mvc.perform(post("/oyuncular/yeni").with(csrf()).param("ad", "Oya").param("soyad", "Gul"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM team_players tp JOIN players p ON p.id = tp.player_id WHERE p.first_name = 'Oya'", Long.class)).isZero();
     }
 }
